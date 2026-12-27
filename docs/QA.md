@@ -9,12 +9,15 @@ student records or evaluation results.
 - **ChatGPT (Max)** inspected the signed-in Handshake student Job Tracker UI
   with the user's permission and relayed the visual findings to Freebuff.
   ChatGPT also gave the brief analysis, the design and refinement instructions,
-  and did independent QA of Freebuff's work.
+  and did independent QA of Freebuff's work. ChatGPT later created the public
+  repo and enabled GitHub Pages.
 - **Freebuff** (AI coding agent) produced the code, demo data, tests, local
-  server, README, this QA file and the screenshots.
+  server, README, this QA file and the screenshots. Freebuff did not commit,
+  push or publish anything.
 - The **user** owns the project, gave permission for the inspection, set the
-  rules, and still has to write the personal rationale, replace the submission
-  placeholders, confirm the AI drafts and decide on publishing.
+  rules, and still has to write the personal rationale, replace `[your reason]`
+  in the submission description, confirm the AI drafts and decide whether to
+  submit the project. **No project submission has been made.**
 - **No real records, names, logos, screenshots or other assets were copied**
   from the signed-in UI. The real Tracker was never available to Freebuff for a
   side-by-side comparison; only the description relayed by ChatGPT was used.
@@ -53,28 +56,48 @@ snoozes still load. Tests check the tab labels, tab order and internal keys.
 **“Date updated”** in the table is the applied or saved date, or the latest day
 a step was marked done. Snoozing or editing a step does not change it.
 
-## 2. Static-host compatibility (GitHub Pages and similar)
+## 2. Deployment and static-host compatibility (GitHub Pages)
 
+- **Public repo:** <https://github.com/udshah31/handshake-next-steps> (created by
+  ChatGPT).
+- **Live demo:** <https://udshah31.github.io/handshake-next-steps/> (GitHub
+  Pages enabled by ChatGPT, serving the repo root). **Verified live:** GitHub
+  Pages status is built; public `index.html`, `styles.css`, `app.js` and both
+  cover PNGs return HTTP 200 and their SHA-256 hashes match the local files.
+  ChatGPT tested the live demo in Chrome: remind, edit and cancel, mark done,
+  reload persistence, Error → Try again, and reset to clean demo. Freebuff
+  opened the live URL and confirmed the prototype, README links and both
+  screenshots load with no console errors. **No project
+  submission has been made.**
 - `index.html` loads `./styles.css` and `./app.js` with relative paths, and the
   favicon is an inline data URI. The app makes no network requests.
-- README images and links are relative (`docs/cover.png`, `docs/QA.md`, and so
-  on), so they work at a repo root path such as
-  `https://<user>.github.io/<repo>/`.
-- To publish on GitHub Pages: push the repo, then in Settings → Pages choose
-  “Deploy from a branch”, branch `main`, folder `/ (root)`. No build step is
-  needed. `docs/` is only extra files; the app does not fetch anything from it.
+- README images and links are relative (`docs/cover.png`, `docs/cover-phone.png`,
+  `docs/QA.md`), so they resolve under the `/handshake-next-steps/` subpath.
+- **Local subpath check (passed, 2026-12-27):** the project files were copied to
+  a temporary folder at `/repo/` and served with Python's plain static server,
+  the same path layout GitHub Pages uses. `/repo/`, `/repo/styles.css`,
+  `/repo/app.js`, the README links (`docs/cover.png`, `docs/cover-phone.png`,
+  `docs/QA.md`) and both screenshots returned 200; styles and script loaded only
+  from `/repo/`; `/styles.css` at the site root returned 404. The prototype
+  rendered in Chrome with no console errors. The temporary folder and server
+  were removed afterwards. This checks the subpath layout locally; the live
+  Pages site is checked separately above.
 - **Static-host difference:** on GitHub Pages every tracked file in the repo is
   public. `server.mjs` and its allowlist apply only to local runs; they do not
   protect a static host. Do not commit private notes, real student data or
   credentials. `.gitignore` already excludes `.freebuff/`, `node_modules/`,
   `.DS_Store` and local logs.
-- Nothing has been published. `[demo link]` in the README submission
-  description is still a placeholder for the user to replace after deploying.
+- The submission description already contains the live demo URL. Only
+  `[your reason]` is still a placeholder, for the user. The README description
+  test does not require `[your reason]`, so it still passes after the user
+  writes their own reason.
 
 ## 3. Evaluation plan (no results yet)
 
-Goal: check whether the Next steps panel helps a student find and finish the
-right action quickly. Run only with the made-up demo data. Do not record real
+**Student evaluation is optional for this project and has not been run.** The
+plan below is kept ready in case the user chooses to run it. Goal: check
+whether the Next steps panel helps a student find and finish the right action
+quickly. Run only with the made-up demo data. Do not record real
 names or real application details. **No numbers have been collected yet; do not
 publish results until sessions are run.**
 
@@ -90,11 +113,12 @@ private window. Think-aloud, no help from the facilitator during tasks.
 Also note for each session: device (laptop/phone), browser, and any moment the
 participant looked for a feature that is not in the prototype.
 
-## 4. Private-window end-to-end check (for the user to run)
+## 4. Private-window end-to-end check (optional, for the user to run)
 
-Start the server with `npm start`, then open a fresh **private/incognito**
-window at `http://127.0.0.1:4173` (or the deployed URL). Mark each line when
-you see it work.
+This check is optional and has not been run as a user session. Start the server
+with `npm start` and open `http://127.0.0.1:4173`, or open the deployed URL
+`https://udshah31.github.io/handshake-next-steps/`, in a fresh
+**private/incognito** window. Mark each line when you see it work.
 
 - [ ] Light screen: white page, pale gray sidebar with the lime H mark, top bar
       Jobs / Search / Saved (Saved underlined), title **Tracker**, and the demo
@@ -207,8 +231,11 @@ Automated tests (`npm test`, 28 tests, all pass):
   done (including the 7-day follow-up and safe repeats), edit validation,
   “Why this step” text, a concrete prep step for every gap, status counts, the
   Hired/Declined label mapping, “date updated”, filters, follow-up buckets,
-  sorting, demo data integrity, and the README description length (386
-  characters with placeholders).
+  sorting, demo data integrity, and the README submission description (500
+  characters or fewer, includes the live demo URL, keeps the made-up-data
+  label, has no `[demo link]` placeholder; `[your reason]` is not required, so
+  the test still passes after the user writes their own reason; 423 characters
+  now).
 - 5 server tests in `tests/server.test.mjs`: explicit public asset list;
   allowed paths return 200 with the right content type; `docs/cover.png` and
   `docs/cover-phone.png` are PNGs; dotfiles and traversal return 403; README,
@@ -285,6 +312,39 @@ Live server spot checks on `127.0.0.1:4173` with `curl`:
   `/..%2f..%2fetc/passwd` → 403.
 - `POST /` → 405.
 
+Static subpath check (temporary local setup under `/repo/`, removed afterwards):
+
+- Copied the project files to a temp folder at `/repo/` and served the parent
+  folder with a plain Python static server on a free local port, like GitHub
+  Pages serving `/handshake-next-steps/`.
+- `/repo/` returned 200; the browser loaded only `/repo/styles.css` and
+  `/repo/app.js`; `/styles.css` at the site root returned 404.
+- README links `docs/cover.png`, `docs/cover-phone.png` and `docs/QA.md`
+  returned 200 relative to `/repo/README.md`; both screenshots returned
+  `image/png` and decoded in Chrome at 1440 × 907 and 500 × 844.
+- The prototype rendered at 1440 × 907 (sidebar 204 px, six rows, Next steps
+  panel, first step actions above the fold, no sideways scrolling), the row
+  click opened the correct job, and there were no console errors or warnings.
+- The temporary folder, screenshots and server were removed; nothing was
+  published or pushed.
+
+Live GitHub Pages check (2026-12-27):
+
+- User: GitHub Pages status is built. Public HTML, JS, CSS and both cover PNGs
+  returned HTTP 200, and their SHA-256 hashes matched the local files. In
+  Chrome on the live URL: remind, edit and cancel, mark done, reload
+  persistence, Error → Try again, and reset to clean demo all worked.
+- Freebuff: opened <https://udshah31.github.io/handshake-next-steps/> in Chrome.
+  The prototype loaded at 1440 × 907 (sidebar 204 px, six rows, tabs, Next
+  steps panel, first step actions above the fold) and in the first narrow load.
+  Only `/handshake-next-steps/styles.css` and `/handshake-next-steps/app.js`
+  loaded (200). `README.md`, `docs/QA.md`, `docs/cover.png` and
+  `docs/cover-phone.png` returned 200 under the subpath; the PNGs decoded at
+  1440 × 907 and 500 × 844. A row click opened the correct job. No console
+  messages or errors. At check time the live `README.md` and `docs/QA.md` were
+  the previous doc version (the doc update was not pushed yet); app files and
+  screenshots matched local.
+
 Not checked: a real 390 px phone, Safari, Firefox, screen readers, the live
 Handshake product side by side with this prototype, and any student evaluation
 session.
@@ -301,7 +361,16 @@ session.
 - Priority rules and skill levels are illustrative, not personalised.
 - On a static host, all tracked files are public; keep private notes out of the
   repo.
-- The user still has to: confirm or rewrite the kept/changed/discarded draft
-  and the engineering-choice draft, write the personal rationale, replace
-  `[your reason]` and `[demo link]`, run the private-window check, run
-  evaluation sessions, create the repo, deploy and submit.
+- Deployment status: ChatGPT created the public repo at
+  <https://github.com/udshah31/handshake-next-steps> and enabled GitHub Pages at
+  <https://udshah31.github.io/handshake-next-steps/>. The live deployment is
+  verified: Pages status is built, the public HTML, CSS, JS and both cover PNGs
+  return HTTP 200 with SHA-256 hashes matching local, and ChatGPT tested the
+  live flows in Chrome (remind, edit and cancel, mark done, reload persistence,
+  Error → Try again, reset to clean demo). Freebuff did not commit, push or
+  publish anything. **No project submission has been made.**
+- User-only items still open: confirm or rewrite the kept/changed/discarded
+  draft and the engineering-choice draft, write the personal rationale, replace
+  `[your reason]` in the submission description, and submit the project if you
+  choose to. Optional: the private-window check on the deployed URL (section 4)
+  and student evaluation sessions (optional and unrun).

@@ -365,7 +365,7 @@ test('demo data is consistent and clearly fictional', () => {
   }
 });
 
-test('README submission description is 500 characters or fewer including placeholders', async () => {
+test('README submission description is 500 characters or fewer, with the live demo URL and no placeholders', async () => {
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
   const start = '<!-- submission-description:start -->';
   const end = '<!-- submission-description:end -->';
@@ -376,6 +376,8 @@ test('README submission description is 500 characters or fewer including placeho
   assert.ok(description.length > 0);
   assert.ok(description.length <= 500, `submission description is ${description.length} characters`);
   assert.match(description, /Unofficial prototype with made-up data/);
-  assert.match(description, /\[demo link\]/);
-  assert.match(description, /\[your reason\]/);
+  assert.ok(description.includes('https://udshah31.github.io/handshake-next-steps/'));
+  assert.ok(!description.includes('[demo link]'), 'the demo link placeholder should be replaced by the live URL');
+  // The reason is personal text, so the test does not require the [your reason]
+  // placeholder. It keeps passing after the user writes their own reason.
 });
