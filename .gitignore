@@ -1,0 +1,17 @@
+# Local tool folder (never commit)
+.freebuff/
+
+# Dependencies (this project has none, listed for safety)
+node_modules/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

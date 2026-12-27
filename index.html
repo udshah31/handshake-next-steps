@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Unofficial prototype: a Next steps panel inside a Handshake-style student Job Tracker, with made-up demo data.">
+  <title>Job Tracker · Next steps — Unofficial Handshake prototype</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23d3fb52'/%3E%3Ctext x='16' y='23' font-family='Arial,sans-serif' font-size='20' font-weight='900' text-anchor='middle' fill='%23052326'%3EH%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#tracker-heading">Skip to Job Tracker</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Student navigation">
+      <div class="side-brand">
+        <span class="brand-mark" aria-hidden="true">H</span>
+        <span class="brand-word">Handshake</span>
+      </div>
+
+      <nav class="side-nav" aria-label="Menu">
+        <p class="nav-section">Menu</p>
+        <span class="nav-item" aria-disabled="true">Home</span>
+        <span class="nav-item nav-item--group" aria-disabled="true">Jobs</span>
+        <span class="nav-item nav-item--sub nav-item--current" aria-current="page">Tracker</span>
+        <span class="nav-item nav-item--sub" aria-disabled="true">Recommended</span>
+        <span class="nav-item" aria-disabled="true">Employers</span>
+        <span class="nav-item" aria-disabled="true">Events</span>
+        <span class="nav-item" aria-disabled="true">Career Center</span>
+      </nav>
+
+      <p class="nav-note">Only Tracker works. The other menu items are placeholders and do nothing.</p>
+      <div class="profile-card" id="profile-card"></div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="mobile-brand">
+          <span class="brand-mark" aria-hidden="true">H</span>
+          <span class="mobile-title">Tracker</span>
+        </div>
+        <nav class="topnav" aria-label="Jobs navigation">
+          <span class="topnav-item" aria-disabled="true">Jobs</span>
+          <span class="topnav-item" aria-disabled="true">Search</span>
+          <span class="topnav-item topnav-item--current" aria-current="page">Saved</span>
+        </nav>
+        <div class="topbar-right">
+          <span class="demo-pill">Made-up data</span>
+          <button type="button" class="btn btn--ghost btn--small" id="reset-demo">Reset demo data</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <p class="demo-banner" role="note">
+          <span class="demo-badge">Demo</span>
+          <span><strong>Unofficial prototype with made-up data.</strong> Not affiliated with Handshake. “Next steps” is an unofficial demo idea inside this student Job Tracker. All people, employers, jobs and messages are fictional.</span>
+        </p>
+
+        <div class="page-head">
+          <div class="page-title-wrap">
+            <h1 id="tracker-heading" tabindex="-1">Tracker</h1>
+            <p class="page-sub" id="tracker-summary"></p>
+          </div>
+          <fieldset class="demo-states">
+            <legend>Simulated states <span>(demo only)</span></legend>
+            <div class="state-buttons" id="demo-states">
+              <button type="button" class="state-btn" data-demo="normal" aria-pressed="true">Normal</button>
+              <button type="button" class="state-btn" data-demo="loading" aria-pressed="false">Loading</button>
+              <button type="button" class="state-btn" data-demo="error" aria-pressed="false">Error</button>
+              <button type="button" class="state-btn" data-demo="empty" aria-pressed="false">Empty</button>
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="toolbar" role="search" aria-label="Search, filter and sort jobs">
+          <div class="field search-field">
+            <label for="search">Search</label>
+            <input type="search" id="search" placeholder="Search by role, employer or location" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="filter-group">
+            <span class="filter-label" id="filters-label">Filters</span>
+            <div class="filter-controls" role="group" aria-labelledby="filters-label">
+              <select id="followup-filter" aria-label="Filter by follow-up">
+                <option value="all">Follow-up: Any</option>
+                <option value="overdue">Follow-up: Overdue</option>
+                <option value="soon">Follow-up: Next 7 days</option>
+                <option value="later">Follow-up: Later</option>
+                <option value="none">Follow-up: None</option>
+              </select>
+              <select id="sort" aria-label="Sort jobs">
+                <option value="priority">Sort: Next step priority</option>
+                <option value="applied">Sort: Newest applied</option>
+                <option value="company">Sort: Company (A–Z)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="tabs" id="tabs" role="group" aria-label="Filter jobs by status"></div>
+
+        <div class="workspace" id="workspace">
+          <section class="jobs-col" id="jobs-col" aria-labelledby="table-caption">
+            <div class="table-head">
+              <h2 id="table-caption" tabindex="-1">Your jobs</h2>
+              <p class="result-count" id="result-count" role="status" aria-live="polite"></p>
+            </div>
+            <div class="table-wrap" id="table-wrap">
+              <table class="tracker-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Company</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Date updated</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="job-list"></tbody>
+              </table>
+            </div>
+            <div class="state-view" id="state-view" hidden></div>
+            <div class="empty-filter" id="empty-filter" hidden>
+              <p class="empty-title">No jobs match these filters.</p>
+              <p class="empty-text">Try another status, follow-up filter, or search word.</p>
+              <button type="button" class="btn btn--primary" id="clear-filters">Clear filters</button>
+            </div>
+          </section>
+
+          <aside class="steps-col" id="steps-col" aria-label="Next steps">
+            <div id="steps-panel"></div>
+          </aside>
+        </div>
+      </main>
+
+      <footer class="site-footer">
+        <p>Unofficial prototype with made-up data. “Next steps” is an unofficial demo idea for a student Job Tracker. Not affiliated with Handshake. No accounts, network calls, or real Handshake records.</p>
+        <p>Built for the Handshake Learn challenge.</p>
+      </footer>
+    </div>
+  </div>
+
+  <div class="visually-hidden" id="live" role="status" aria-live="polite"></div>
+  <noscript>
+    <p class="noscript">This prototype needs JavaScript to show the Job Tracker and Next steps. Enable JavaScript and reload the page.</p>
+  </noscript>
+</body>
+</html>
