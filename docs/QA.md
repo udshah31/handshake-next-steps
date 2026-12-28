@@ -11,7 +11,7 @@ student records or evaluation results.
   ChatGPT also gave the brief analysis, the design and refinement instructions,
   and did independent QA of Freebuff's work. ChatGPT later created the public
   repo and enabled GitHub Pages. For the Smart Action Plan, the user approved
-  the Today’s top 3 idea; Max (ChatGPT) reviews and deploys this local update.
+  the Today’s top 3 idea; Max (ChatGPT) reviewed and deployed this update.
 - **Freebuff** (AI coding agent) produced the code, demo data, tests, local
   server, README, this QA file and the screenshots, including the approved
   Today’s top 3 Smart Action Plan and its regression tests. Freebuff did not
@@ -70,9 +70,9 @@ a step was marked done. Snoozing or editing a step does not change it.
   `index.html`, `styles.css`, `app.js` and both cover PNGs returned HTTP 200
   and their SHA-256 hashes matched the local files then; live checks covered
   remind, edit and cancel, mark done, reload persistence, Error → Try again
-  and reset to clean demo. **Today’s top 3 update is local only:** it is not
-  committed, pushed or deployed, so the live URL has not been checked for it.
-  Max (ChatGPT) reviews and deploys it. **No project submission has been
+  and reset to clean demo. **Today’s top 3 update is live and verified:** Max (ChatGPT) deployed
+  application commit `a4e8aac` on Dec 27, 2026, and verified the live behavior
+  and matching HTML, CSS and JS hashes. **No project submission has been
   made.**
 - `index.html` loads `./styles.css` and `./app.js` with relative paths, and the
   favicon is an inline data URI. The app makes no network requests.
@@ -184,8 +184,8 @@ capture:
 
 | File | Window | What it shows |
 | --- | --- | --- |
-| `docs/cover.png` | 1440 × 907 | Updated light desktop view (after the ranking and snooze review fixes): pale gray sidebar with lime H, top bar Jobs / Search / Saved, demo banner, Tracker title and count line, simulated-state controls, the Today’s top 3 Smart Action Plan above the tracker (Cobalt Analytics overdue follow-up 10 min, Brightwave Studio application task 30 min, Northstar Health interview prep 45 min with “Scheduled interview date: Wed, Dec 30 at 2:00 PM.”; “Top 3 of 11 open steps overdue or due in the next 14 days · about 85 min total”), the ranking note, Search and Filters, six tabs, the rounded five-column table with colored status chips, and the Next steps panel for Cobalt Analytics with its overdue follow-up and the start of its “Why this step” line at the bottom edge. The first step’s action buttons sit just below the fold. |
-| `docs/cover-phone.png` | 500 × 844 | Updated light narrow view (after the review fixes): “H Tracker” top bar with the “Made-up data” pill and Reset button, demo banner, Tracker title and count line, simulated states, the Today’s top 3 panel stacked as three cards (Cobalt overdue follow-up, Brightwave application task, Northstar interview prep with the scheduled-interview reason; company, role, task, due badge, plain reason, type badge, minutes), the summary line, the full ranking note, and Search beginning at the bottom |
+| `docs/cover.png` | 1440 × 907 | Updated light desktop view (after the review fixes and cleanup): pale gray sidebar with lime H, top bar Jobs / Search / Saved, demo banner, Tracker title and count line, simulated-state controls, the Today’s top 3 Smart Action Plan above the tracker (Cobalt Analytics overdue follow-up 10 min, Brightwave Studio application task 30 min, Northstar Health interview prep 45 min with “Scheduled interview date: Wed, Dec 30 at 2:00 PM.”; “Top 3 of 11 open steps overdue or due in the next 14 days · about 85 min total”), the ranking note, Search and Filters, six tabs, the rounded five-column table with colored status chips, and the Next steps panel for Cobalt Analytics with its overdue follow-up and the start of its “Why this step” line at the bottom edge. The first step’s action buttons sit just below the fold. |
+| `docs/cover-phone.png` | 500 × 844 | Updated light narrow view (after the review fixes and cleanup): “H Tracker” top bar with the “Made-up data” pill and Reset button, demo banner, Tracker title and count line, simulated states, the Today’s top 3 panel stacked as three cards (Cobalt overdue follow-up, Brightwave application task, Northstar interview prep with the scheduled-interview reason; company, role, task, due badge, plain reason, type badge, minutes), the summary line, the full ranking note, and Search beginning at the bottom |
 
 Notes for future captures:
 
@@ -485,16 +485,23 @@ Smart Action Plan browser checks after the independent-review fixes
   wraps to two lines, the full ranking note ends at 841 px inside the 844 px
   window, “Open step →” hidden, no sideways scrolling (485 px client width).
 - Screenshots `docs/cover.png` (1440 × 907) and `docs/cover-phone.png`
-  (500 × 844) recaptured again from a clean top-of-page state after the review
-  fixes and viewed; the phone note was shortened so the whole note fits in the
-  844 px capture.
+  (500 × 844) recaptured from a clean top-of-page state after the review
+  cleanup and viewed; the phone note now says “hired or declined jobs” and
+  still fits inside the 844 px capture (bottom at 841 px).
 
-Preview-only checks, not a deployed build: the live GitHub Pages URL above was
-not re-checked for Today’s top 3 because this update is not committed, pushed
-or deployed. Max (ChatGPT) reviews and deploys it.
+Independent release verification by Max (ChatGPT), Dec 27, 2026:
+- All 36 automated tests passed; syntax and diff checks passed. Local Chrome
+  verified filtered cross-job navigation and exact task focus, snooze and
+  completion reprioritization, reload persistence, error retry and reset.
+- Application commit `a4e8aac` was pushed to main and Pages reported built.
+  Public HTML, CSS and JS returned HTTP 200 with SHA-256 matching local.
+- On the published site in Chrome the default plan showed 3 of 11 open steps,
+  85 estimated minutes, and the revised ranking; clicking Cobalt focused its
+  exact follow-up, snoozing it promoted Summit Grid, reload preserved the change,
+  and reset restored the clean six-job demo. Final covers were inspected and
+  included in the documentation follow-up.
 
-Not checked: the live GitHub Pages deployment of Today’s top 3 (not deployed),
-a real 390 px phone (390 px was checked with headless Chrome device metrics,
+Not checked: a real 390 px phone (390 px was checked with headless Chrome device metrics,
 not a physical device), Safari, Firefox, screen readers, the live Handshake
 product side by side with this prototype, and any student evaluation session.
 
@@ -517,12 +524,10 @@ product side by side with this prototype, and any student evaluation session.
   JS and both cover PNGs returned HTTP 200 with SHA-256 hashes matching the
   local files then, and live flows were checked in Chrome (remind, edit and
   cancel, mark done, reload persistence, Error → Try again, reset). The
-  Today’s top 3 update is local only: Freebuff did not commit, push or publish
-  anything, and the live URL has not been verified for it. Max (ChatGPT)
-  reviews and deploys it. **No project submission has been made.**
-- User-only items still open: Max (ChatGPT) reviews and deploys the local
-  Today’s top 3 update; after deploy, check the live URL and update this
-  status. Confirm or rewrite the kept/changed/discarded draft and the
+  Today’s top 3 update has also been deployed and verified by Max (ChatGPT).
+  Freebuff did not commit, push or publish anything. **No project submission has been made.**
+- User-only items still open: Confirm or rewrite the kept/changed/discarded
+  draft and the
   engineering-choice draft, write the personal rationale, replace
   `[your reason]` in the submission description, and submit the project if you
   choose to. Optional: the private-window check on the deployed URL (section 4)

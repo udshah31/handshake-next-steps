@@ -29,9 +29,12 @@ build (before Today’s top 3) was verified live. GitHub Pages status was built;
 the public HTML, CSS, JS and both cover PNGs returned HTTP 200 with SHA-256
 hashes matching the local files; live checks covered remind, edit and cancel,
 mark done, reload persistence, Error → Try again and reset to clean demo. The
-Today’s top 3 update in this folder is **local only and not deployed yet**: it
-is not committed or pushed, and the live URL has not been checked for it. Max
-(ChatGPT) reviews and deploys it. **No project submission has been made.**
+Today’s top 3 update is **live and verified** (application commit `a4e8aac`,
+Dec 27, 2026). Max (ChatGPT) independently reviewed the code, ran 36 passing
+tests, verified that the public HTML, CSS and JS matched the tested files, and
+checked the live plan, exact task navigation, snooze reprioritization, reload
+persistence and reset in Chrome. Updated screenshots are included above and
+in the repository. **No project submission has been made.**
 
 ## Run locally
 
@@ -125,8 +128,8 @@ urgency labels use the real date. Details: [docs/QA.md](docs/QA.md).
   updated, Location, Status, Applied yellow, Interviewing lavender). ChatGPT
   also gave brief analysis, design and refinement instructions, and
   independent QA of Freebuff's work. The user approved the Smart Action Plan
-  (Today’s top 3 cross-application panel); Max (ChatGPT) reviews and deploys
-  this local update.
+  (Today’s top 3 cross-application panel); Max (ChatGPT) reviewed and deployed
+  this update.
 - **Freebuff** (AI coding agent) wrote the code, demo data, tests, local
   server, README, QA notes and screenshots from those instructions, including
   the approved Today’s top 3 Smart Action Plan and its regression tests.
@@ -192,8 +195,8 @@ long file, and data stays only in one browser on one device.
   update. A real 390 px phone, Safari, Firefox and screen readers were not
   checked.
 - The earlier live build was checked in Chrome at the GitHub Pages URL and in a
-  local `/repo/` test. The Today’s top 3 update is local only and has not been
-  deployed or checked on the live URL; Max reviews and deploys it.
+  local `/repo/` test. The Today’s top 3 update was independently checked
+  on the live URL by Max (ChatGPT) after deployment.
 - Student evaluation is optional and has not been run. The plan in
   `docs/QA.md` has no results.
 
@@ -244,18 +247,13 @@ screenshots. ChatGPT created the public repo at
 <https://github.com/udshah31/handshake-next-steps> and enabled GitHub Pages at
 <https://udshah31.github.io/handshake-next-steps/>.
 
-**Deployment status:** the earlier build (before Today’s top 3) was verified
-live as described above. The Today’s top 3 update is **not committed, not
-pushed and not deployed**, and the live URL has not been checked for it. Max
-(ChatGPT) reviews and deploys it; re-check the live URL after that deploy and
-update this status. Freebuff did not commit, push or publish anything.
+**Deployment status:** the Smart Action Plan is live. Max (ChatGPT) committed
+and pushed the tested application and confirmed its deployment as described
+above. Freebuff did not commit, push or publish anything.
 
 User-only, still open (the AI drafts above are not confirmed, and **no project
 submission has been made**):
 
-- Max (ChatGPT): review and deploy the local Today’s top 3 update; after that
-  deploy, check the live URL and update the deployment status. The new
-  deployment is not verified yet.
 - Confirm or rewrite the two AI drafts above (kept / changed / discarded, and
   the engineering choice).
 - Write the personal rationale and replace `[your reason]` in the submission
