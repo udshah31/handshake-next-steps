@@ -34,6 +34,10 @@ The prototype uses plain HTML, CSS and JavaScript. The AI-assisted implementatio
 
 *This engineering explanation is for the owner's final review.*
 
+**Assumptions:** priority rules, task durations and skill levels are illustrative; dates are relative to a fresh demo session; only Tracker works, and other navigation is illustrative. Design spacing and colors approximate the real page.
+
+**How to measure improvement:** compare time to identify the next correct action, unaided task completion, and student feedback with and without the plan. This is a proposed evaluation, not a measured result; see [the evaluation plan](docs/QA.md#3-evaluation-plan-no-results-yet).
+
 Run locally with Node.js 20 or newer:
 
 ```bash
