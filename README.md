@@ -92,12 +92,13 @@ in [docs/QA.md](docs/QA.md).
   and Remind is not offered when tomorrow is the interview day. The Northstar
   thank-you note is scheduled for the day after the interview (Dec 31), shifts
   with the interview date, and Edit rejects a date on or before the interview
-  day; older saved data with the note due before the interview is moved to the
-  day after it while other saved edits stay. The thank-you note stays out of
-  the plan and its Mark done button is hidden until the interview day has
-  passed; the step card says “Mark done is available after the interview on
-  [date].” On the day after the interview it can appear in the plan and Mark
-  done works. Clicking
+  day; older saved data with the note due before the interview is moved to
+  the day after it while other saved edits stay. The thank-you note stays out of
+  the plan, out of the row’s “Next: …” line and priority row sort, and has no
+  Mark done button until the interview day has passed; the step card says
+  “Mark done is available after the interview on [date].” On the day after the
+  interview it can appear in the plan and row suggestion, and Mark done works.
+  Clicking
   an item opens the exact job and task with focus on that step, clears any
   filter that hides the job, and works in the narrow Next steps view. The plan
   updates after edits, snoozes, completion, reset and reload. A **Time I have**

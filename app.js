@@ -112,6 +112,7 @@ export const DEMO_APPS = [
         title: 'Send a thank-you note to Jordan Ellis',
         detail: 'Thank your interviewer and ask about next steps. Send it the day after your interview.',
         due: '2026-12-31',
+        thankYou: true,
         status: 'open',
         doneOn: null,
         snoozedTo: null,
@@ -402,7 +403,7 @@ export function interviewDay(app) {
 
 /** A follow-up that thanks the interviewer belongs after the interview, not before it. */
 export function isThankYouNote(step) {
-  return step?.type === 'follow-up' && THANK_YOU_NOTE.test(String(step.title ?? ''));
+  return step?.type === 'follow-up' && (step.thankYou === true || THANK_YOU_NOTE.test(String(step.title ?? '')));
 }
 
 /** A thank-you note stays out of the plan and cannot be marked done until the interview day has passed. */
@@ -413,9 +414,10 @@ export function isThankYouNoteLocked(app, step, today) {
 }
 
 /**
- * Keeps a thank-you note on or after the day after the interview. Demo data already
- * follows this rule; older saved browser data with the note due before the interview
- * is moved to the day after it. Other saved fields and later dates are kept.
+ * Keeps a thank-you note on or after the day after the interview and marks it with
+ * `thankYou: true` so later title edits keep the hold. Demo data already follows this
+ * rule; older saved browser data with the note due before the interview is moved to
+ * the day after it. Other saved fields and later dates are kept.
  * Returns a new array with changed apps copied; unchanged apps keep their object.
  */
 export function normalizeApps(apps = []) {
@@ -428,9 +430,9 @@ export function normalizeApps(apps = []) {
       if (step.status === 'done' || !isThankYouNote(step)) return step;
       const due = typeof step.due === 'string' && step.due >= earliest ? step.due : earliest;
       const snoozedTo = step.snoozedTo && step.snoozedTo < earliest ? null : step.snoozedTo ?? null;
-      if (due === step.due && snoozedTo === (step.snoozedTo ?? null)) return step;
+      if (step.thankYou === true && due === step.due && snoozedTo === (step.snoozedTo ?? null)) return step;
       changed = true;
-      return { ...step, due, snoozedTo };
+      return { ...step, thankYou: true, due, snoozedTo };
     });
     return changed ? { ...app, steps } : app;
   });
@@ -680,8 +682,9 @@ export function countDoneToday(apps = [], today) {
     .filter((step) => step.status === 'done' && step.doneOn === today).length;
 }
 
+/** Next open step for the row “Next:” line and row sorting; a waiting thank-you note is skipped. */
 export function topOpenStep(app, today) {
-  return sortSteps(app.steps, today)[0] ?? null;
+  return sortSteps(app.steps, today).find((step) => !isThankYouNoteLocked(app, step, today)) ?? null;
 }
 
 /* ---------- Smart Action Plan: Today’s top 3 across jobs ---------- */

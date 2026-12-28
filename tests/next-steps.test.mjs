@@ -514,6 +514,7 @@ test('Northstar thank-you note is due after the interview and legacy data is fix
   const note = stepOf(northstar, 'n-followup');
   const interview = stepOf(northstar, 'n-interview');
   assert.equal(isThankYouNote(note), true);
+  assert.equal(note.thankYou, true);
   assert.equal(interviewDay(northstar), '2026-12-30');
   assert.equal(note.due, '2026-12-31');
   assert.equal(note.due, addDays(interview.interviewDate, 1));
@@ -542,6 +543,7 @@ test('Northstar thank-you note is due after the interview and legacy data is fix
   assert.equal(stepOf(fixed, 'n-followup').due, '2026-12-31');
   assert.equal(stepOf(fixed, 'n-followup').detail, 'My saved note');
   assert.equal(stepOf(fixed, 'n-followup').snoozedTo, null);
+  assert.equal(stepOf(fixed, 'n-followup').thankYou, true);
   // The plan keeps the legacy note out until the interview day has passed.
   const legacyPlan = buildActionPlan([legacy], TODAY, 10);
   assert.equal(legacyPlan.items.some(({ step }) => step.id === 'n-followup'), false);
@@ -591,17 +593,18 @@ test('thank-you note stays out of the plan and cannot be marked done until the i
 
   // The note is not a plan candidate before or on the interview day, and is one the day after.
   assert.equal(isPlanCandidate(northstar, note, TODAY), false);
+  assert.equal(isPlanCandidate(northstar, note, dayBefore), false);
   assert.equal(isPlanCandidate(northstar, note, interviewDayIso), false);
   assert.equal(isPlanCandidate(northstar, note, dayAfter), true);
-  assert.equal(buildActionPlan(DEMO_APPS, TODAY).items.some(({ step }) => step.id === 'n-followup'), false);
-  assert.equal(buildActionPlan(DEMO_APPS, TODAY).candidateCount, 10);
-  const thirty = buildActionPlan(DEMO_APPS, TODAY, PLAN_SIZE, 30);
-  assert.deepEqual(thirty.items.map(({ step }) => step.id), ['c-followup', 's-followup']);
-  assert.equal(thirty.totalMinutes, 20);
-  assert.equal(thirty.items.some(({ step }) => step.id === 'n-followup'), false);
-  assert.equal(thirty.omittedUrgent.step.id, 'n-interview');
-  for (const minutes of PLAN_TIME_OPTIONS) {
-    assert.equal(buildActionPlan(DEMO_APPS, interviewDayIso, 20, minutes).items.some(({ step }) => step.id === 'n-followup'), false);
+  // Every plan keeps the note out: Any time, every time choice, plan size 3 or 20.
+  for (const day of [TODAY, dayBefore, interviewDayIso]) {
+    for (const minutes of [0, ...PLAN_TIME_OPTIONS]) {
+      for (const limit of [PLAN_SIZE, 20]) {
+        const plan = buildActionPlan(DEMO_APPS, day, limit, minutes);
+        assert.equal(plan.items.some(({ step }) => step.id === 'n-followup'), false, `${day} ${minutes} min limit ${limit}`);
+        assert.equal(plan.candidateCount, 10, `${day} ${minutes} min limit ${limit} candidate count`);
+      }
+    }
   }
   const afterPlan = buildActionPlan(DEMO_APPS, dayAfter, 20);
   const afterItem = afterPlan.items.find(({ step }) => step.id === 'n-followup');
@@ -612,6 +615,30 @@ test('thank-you note stays out of the plan and cannot be marked done until the i
   // The note still appears in the job’s Next steps list while it waits.
   assert.ok(sortSteps(northstar.steps, TODAY).some((step) => step.id === 'n-followup'));
 
+  // After prep is done, the row’s Next step and row sorting skip the waiting note.
+  const prepDone = completeStep(northstar, 'n-interview', TODAY);
+  assert.equal(stepOf(prepDone, 'n-interview').status, 'done');
+  assert.deepEqual(sortSteps(prepDone.steps, TODAY).map((step) => step.id), ['n-followup', 'n-gap-sql']);
+  assert.equal(topOpenStep(prepDone, TODAY).id, 'n-gap-sql');
+  assert.equal(topOpenStep(prepDone, dayBefore).id, 'n-gap-sql');
+  assert.equal(topOpenStep(prepDone, interviewDayIso).id, 'n-gap-sql');
+  assert.equal(topOpenStep(prepDone, dayAfter).id, 'n-followup');
+  const noteOnly = { ...northstar, steps: [{ ...note }, { ...stepOf(northstar, 'n-interview'), status: 'done', doneOn: TODAY }] };
+  assert.equal(topOpenStep(noteOnly, TODAY), null);
+  assert.equal(topOpenStep(noteOnly, dayAfter).id, 'n-followup');
+  const gapToday = {
+    id: 'gap-today',
+    company: 'Zeta Co',
+    role: 'Intern',
+    status: 'applied',
+    requiredSkills: [],
+    steps: [{ id: 'g', type: 'gap', skill: 'SQL', title: 'Practice SQL for 20 minutes', due: TODAY, status: 'open', doneOn: null, snoozedTo: null }],
+  };
+  assert.deepEqual(
+    sortApplications([prepDone, gapToday], 'priority', TODAY).map((item) => item.id),
+    ['gap-today', 'northstar-health'],
+  );
+
   // Mark done is blocked before and on the interview day, then works the day after.
   assert.equal(completeStep(northstar, 'n-followup', TODAY), northstar);
   assert.equal(completeStep(northstar, 'n-followup', dayBefore), northstar);
@@ -619,6 +646,15 @@ test('thank-you note stays out of the plan and cannot be marked done until the i
   const completed = completeStep(northstar, 'n-followup', dayAfter);
   assert.equal(stepOf(completed, 'n-followup').status, 'done');
   assert.equal(stepOf(completed, 'n-followup').doneOn, dayAfter);
+
+  // Renaming the note keeps the marker, so it stays locked until the interview day passes.
+  const renamed = editStep(northstar, 'n-followup', { title: 'Thank Jordan for the interview' });
+  const renamedNote = stepOf(renamed, 'n-followup');
+  assert.equal(renamedNote.thankYou, true);
+  assert.equal(isThankYouNoteLocked(renamed, renamedNote, TODAY), true);
+  assert.equal(completeStep(renamed, 'n-followup', TODAY), renamed);
+  assert.equal(buildActionPlan([renamed], TODAY, 20).items.some(({ step }) => step.id === 'n-followup'), false);
+  assert.equal(stepOf(completeStep(renamed, 'n-followup', dayAfter), 'n-followup').status, 'done');
 
   // The explanation says the note waits, and the generic follow-up text returns later.
   assert.match(explainStep(note, northstar, STUDENT, TODAY), /Send this thank-you note after your interview on Wed, Dec 30/);

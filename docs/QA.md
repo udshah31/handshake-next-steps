@@ -384,27 +384,32 @@ Notes for future captures:
   **Thank-you note after the interview:** the Northstar follow-up
   `n-followup` (“Send a thank-you note to Jordan Ellis”) stores
   `due: '2026-12-31'`, the day after the `2026-12-30` interview, and its note
-  says to send it the day after the interview. The badge, timing, plan reason
-  and sort use that date, so it is never suggested before the interview.
-  `isThankYouNote(step)` matches an open follow-up whose title contains
-  “thank-you” or “thank you”; `interviewDay(app)` uses the job's interview
-  step `interviewDate`, else its `due`. `normalizeApps(apps)` copies only a
-  changed app and moves a thank-you note from on or before the interview day
-  to the day after it (clearing an earlier snooze) while keeping other saved
-  fields and later dates; it is used by `demoAppsFor`, `loadApps` and
-  `buildActionPlan`, and returns unchanged apps as the same objects. This
-  safely fixes a legacy saved fixture with the old `2026-12-29` due date and
-  older data with no `interviewDate`. `editStep` rejects a thank-you note due
+  says to send it the day after the interview, and the step stores
+  `thankYou: true` so renaming it does not remove the hold. The badge, timing,
+  plan reason and sort use that date. `isThankYouNote(step)` matches a
+  follow-up with `thankYou: true` or, for older saved data, a title that
+  contains “thank-you” or “thank you”; `interviewDay(app)` uses the job's
+  interview step `interviewDate`, else its `due`. `normalizeApps(apps)` copies
+  only a changed app, marks a thank-you note with `thankYou: true`, and moves
+  it from on or before the interview day to the day after it (clearing an
+  earlier snooze) while keeping other saved fields and later dates; it is used
+  by `demoAppsFor`, `loadApps` and `buildActionPlan`, and returns unchanged
+  apps as the same objects. This safely fixes a legacy saved fixture with the
+  old `2026-12-29` due date and older data with no `interviewDate`. `editStep` rejects a thank-you note due
   on or before the interview day with “Pick a date after the interview on
   Wed, Dec 30.” (date shifted with the demo). `isThankYouNoteLocked(app, step,
   today)` is true for a thank-you note while the interview day is today or
-  later. `isPlanCandidate` leaves a locked note out of the plan (so the
-  default candidate count is 10 and 30 min holds Cobalt and Summit, 20 min),
-  and `completeStep` returns the app unchanged for a locked note. The step
+  later. `isPlanCandidate` leaves a locked note out of every plan, so Any
+  time, each time choice and a larger plan limit never include it (the default
+  candidate count is 10 and 30 min holds Cobalt and Summit, 20 min),   and `completeStep` returns the app unchanged for a locked note. The step
   card hides the Mark done button and shows “Mark done is available after the
   interview on [date].” with a lock icon; `explainStep` says the note waits
-  and Mark done opens after the interview day. On the day after the interview
-  the note returns to the plan as “Due today” and Mark done works.
+  and Mark done opens after the interview day. `topOpenStep` also skips a
+  locked note, so after prep is marked done the row’s “Next: …” line and the
+  priority row sort fall back to the next open step (Northstar’s SQL gap)
+  instead of the note; the full Next steps list still shows the waiting note.
+  On the day after the interview the note returns to the plan and row
+  suggestion as “Due today”, and Mark done works.
   **Done today:** `countDoneToday(apps, today)` counts steps across all jobs
   with `status === 'done'` and `doneOn === today`. The panel shows a small green
   line above the items, “Done today: 2 steps” (or “1 step”), only when the
@@ -463,7 +468,8 @@ Automated tests (`npm test`, 45 tests, all pass; earlier runs 28, 35, 36, 38,
   done-note safety, saved later dates kept and edit rejection on or before the
   interview day, the thank-you note plan exclusion and Mark done hold before
   and on the interview day with return to the plan and completion the day
-  after, the Smart Action Plan
+  after, plus the row Next step and priority row sort skipping the waiting
+  note after prep is done, the Smart Action Plan
   tests (estimated minutes; top 3 ranking with the Northstar prep due before
   its interview and hired/declined exclusion; time-choice plans for
   15/30/45/60 min using ranking and minute estimates, including the top 3 cap;
@@ -948,6 +954,68 @@ passed):
   three items and no warning at Any time. Zero console messages or warnings;
   zero failed network requests.
 
+Thank-you note title-edit browser recheck (2026-12-28 local, fresh isolated
+headless Chrome context, 1440 × 907 and 390 × 844 device metrics; final run 45
+tests, 45 pass; 47 scripted checks passed):
+
+- Clean load (today Dec 28, 2026, shift one day): “Top 3 of 10 open steps
+  overdue or due in the next 14 days · about 85 min total”, no thank-you note,
+  no warning at Any time. On Northstar the note showed “Due Fri, Jan 1” and hid
+  Mark done behind “Mark done is available after the interview on Thu,
+  Dec 31.”
+- Title edit: changed the note title to “Thank Jordan for the interview” (no
+  “thank-you” words) and saved. The confirmation appeared, the title changed,
+  `thankYou: true` stayed in the saved data, Mark done stayed hidden with the
+  same lock line, and the waiting explanation stayed. Any time and 15, 30, 45
+  and 60 min all excluded the note and showed no “thank-you” text. After reload
+  the renamed note was still locked and still out of the plan.
+- Time I have on the clean demo: 15 min “1 of 10 … about 10 min” (Cobalt
+  only) with the urgent-step warning for the 45-minute prep; 30 min “2 of 10 …
+  about 20 min” (Cobalt and Summit) with the same warning; 45 min “1 of 10 …
+  about 45 min” (prep only) and 60 min “2 of 10 … about 55 min” (prep and
+  Cobalt) with no warning. The warning button and Enter/Tab keyboard path still
+  worked. Loading, Error, Empty and Normal still hid and restored the warning.
+- 390 × 844: the 15 min warning and button fit with scroll width 390 px and the
+  button switched to the 45 min plan. In the narrow Northstar view the note hid
+  Mark done, the lock line fit inside the viewport and scroll width stayed
+  390 px. After renaming the note in that view it stayed locked and fit; Esc
+  returned to the list.
+- Day-after fixtures: with the interview yesterday and the renamed note due
+  today (`thankYou: true`), the note appeared in the plan as “Due today”, showed
+  Mark done, and clicking it completed the note, showed the suggested follow-up
+  and saved. The same check with the original title also passed.
+- Legacy saved fixture with no marker and the note due the day before the
+  interview: on load the note moved to the day after the interview, stayed out
+  of the plan and hid Mark done; renaming it still kept the lock because
+  `normalizeApps` added the marker.
+- Zero console messages or warnings; zero failed network requests. The covers
+  were not recaptured because the clean-load visuals did not change.
+
+Job row Next line and priority sort browser checks after prep done (2026-12-28
+local, fresh isolated headless Chrome context, 1440 × 907 and 390 × 844 device
+metrics; final run 45 tests, 45 pass; 15 scripted checks passed):
+
+- Clean 1440 × 907: the Northstar row read “Next: Prepare for your interview
+  with Jordan Ellis · Due in 2 days” and the row order was Cobalt, Northstar,
+  Brightwave, Lumen, Summit, Harbor & Pine.
+- After pressing Mark done on Northstar’s interview prep: the row read “Next:
+  Practice SQL for 20 minutes · Due in 2 days” and no row’s Next line contained
+  “thank-you”. The row order became Cobalt, Brightwave, Lumen, Summit,
+  Northstar, Harbor & Pine (the gap step is tier 4, not the note’s tier 3).
+  The plan showed “Top 3 of 9 open steps overdue or due in the next 14 days ·
+  about 50 min total” with no thank-you note, and the Next steps list still
+  showed the waiting note with no Mark done button and its lock line.
+- Custom priority sort fixture with prep-done Northstar and a gap-only job due
+  today: the gap job came first, both rows showed gap steps, and the plan
+  excluded the note. With the interview yesterday and the note due today, the
+  Northstar row read “Next: Send a thank-you note to Jordan Ellis · Due today”
+  and the plan included it.
+- 390 × 844: after prep was marked done and Back to Tracker was pressed, the
+  Northstar card read “Next: Practice SQL for 20 minutes · Due in 2 days” and
+  scroll and client widths stayed 390 px.
+- Zero console messages or warnings; zero failed network requests. The covers
+  were not recaptured because the clean-load visuals did not change.
+
 Independent release verification by Max (ChatGPT), Dec 27, 2026:
 - All 36 automated tests passed; syntax and diff checks passed. Local Chrome
   verified filtered cross-job navigation and exact task focus, snooze and
@@ -980,16 +1048,18 @@ product side by side with this prototype, and any student evaluation session.
 - Demo dates (including the Northstar interview date and the thank-you note)
   shift only on a clean load or **Reset demo data**. Saved edits keep the dates
   they were saved with.
-- A thank-you note is recognized as a follow-up whose title contains
-  “thank-you” or “thank you” on a job with an interview step; other follow-ups
-  are not moved. A thank-you note stays out of the Today’s top 3 plan and has
-  no Mark done button until the interview day has passed.
+- A thank-you note is recognized by `thankYou: true` (or, for older saved
+  data, a follow-up whose title contains “thank-you” or “thank you”) on a job
+  with an interview step; other follow-ups are not moved. A thank-you note
+  stays out of every plan, out of the row’s “Next: …” line and priority row
+  sort, and has no Mark done button until the interview day has passed.
 - On a static host, all tracked files are public; keep private notes out of the
   repo.
 - Release status: this revision includes the final time-budget warning,
   date-relative demo, Done today line, interview prep date, post-interview
   thank-you schedule and completion guard. The local regression suite passed
-  45 tests, and the final 39 scripted browser checks are documented above.
+  45 tests, and the 39 initial, 47 title-edit, and 15 row/sort scripted browser
+  checks are documented above.
   GitHub Pages serves main at <https://udshah31.github.io/handshake-next-steps/>.
   The previous release was independently verified; verification of this
   revision on GitHub Pages follows the push. **No challenge submission has
