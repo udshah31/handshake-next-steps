@@ -56,8 +56,11 @@ export const PRIORITY_ORDER = [
   'skill-gap prep',
 ];
 
-// Demo dates target late December 2026 and early January 2027. Relative labels
-// such as "Overdue" and "Due in 7 days" are always calculated from the real today.
+// Demo dates are written for 2026-12-27 (DEMO_DATE). On a clean load,
+// demoAppsFor(today) shifts every date by the same number of days so the demo
+// keeps its relative timing near the real today. Relative labels such as
+// "Overdue" and "Due in 7 days" are always calculated from today.
+export const DEMO_DATE = '2026-12-27';
 export const DEMO_APPS = [
   {
     id: 'northstar-health',
@@ -84,7 +87,8 @@ export const DEMO_APPS = [
         type: 'interview',
         title: 'Prepare for your interview with Jordan Ellis',
         detail: 'Re-read the job posting, pick 3 project stories to share, and write 2 questions for the team.',
-        due: '2026-12-30',
+        due: '2026-12-29',
+        interviewDate: '2026-12-30',
         time: '2:00 PM',
         where: 'video call',
         status: 'open',
@@ -106,8 +110,8 @@ export const DEMO_APPS = [
         id: 'n-followup',
         type: 'follow-up',
         title: 'Send a thank-you note to Jordan Ellis',
-        detail: 'Thank your interviewer and ask about next steps.',
-        due: '2026-12-29',
+        detail: 'Thank your interviewer and ask about next steps. Send it the day after your interview.',
+        due: '2026-12-31',
         status: 'open',
         doneOn: null,
         snoozedTo: null,
@@ -386,6 +390,77 @@ export function diffInDays(fromIso, toIso) {
   return Math.round((utcDate(toIso).getTime() - utcDate(fromIso).getTime()) / DAY_MS);
 }
 
+const THANK_YOU_NOTE = /thank[- ]?you/i;
+
+/** Interview day for a job: the stored interviewDate, else the interview step due date. */
+export function interviewDay(app) {
+  const interview = (app?.steps ?? []).find(
+    (step) => step.type === 'interview' && (step.interviewDate || step.due),
+  );
+  return interview ? (interview.interviewDate ?? interview.due) : null;
+}
+
+/** A follow-up that thanks the interviewer belongs after the interview, not before it. */
+export function isThankYouNote(step) {
+  return step?.type === 'follow-up' && THANK_YOU_NOTE.test(String(step.title ?? ''));
+}
+
+/** A thank-you note stays out of the plan and cannot be marked done until the interview day has passed. */
+export function isThankYouNoteLocked(app, step, today) {
+  if (!isThankYouNote(step)) return false;
+  const day = interviewDay(app);
+  return Boolean(day && today <= day);
+}
+
+/**
+ * Keeps a thank-you note on or after the day after the interview. Demo data already
+ * follows this rule; older saved browser data with the note due before the interview
+ * is moved to the day after it. Other saved fields and later dates are kept.
+ * Returns a new array with changed apps copied; unchanged apps keep their object.
+ */
+export function normalizeApps(apps = []) {
+  return apps.map((app) => {
+    const day = interviewDay(app);
+    if (!day) return app;
+    const earliest = addDays(day, 1);
+    let changed = false;
+    const steps = (app.steps ?? []).map((step) => {
+      if (step.status === 'done' || !isThankYouNote(step)) return step;
+      const due = typeof step.due === 'string' && step.due >= earliest ? step.due : earliest;
+      const snoozedTo = step.snoozedTo && step.snoozedTo < earliest ? null : step.snoozedTo ?? null;
+      if (due === step.due && snoozedTo === (step.snoozedTo ?? null)) return step;
+      changed = true;
+      return { ...step, due, snoozedTo };
+    });
+    return changed ? { ...app, steps } : app;
+  });
+}
+
+/**
+ * Demo apps for a clean load: every demo date moves by the same number of days
+ * from DEMO_DATE to today, so the plan keeps the same order and timing near
+ * today. Null date fields stay null. Does not change DEMO_APPS.
+ */
+export function demoAppsFor(today) {
+  const apps = structuredClone(DEMO_APPS);
+  if (!isIsoDate(today)) return normalizeApps(apps);
+  const offset = diffInDays(DEMO_DATE, today);
+  if (offset === 0) return normalizeApps(apps);
+  const shift = (date) => (date ? addDays(date, offset) : date);
+  return normalizeApps(apps.map((app) => ({
+    ...app,
+    savedOn: shift(app.savedOn),
+    appliedOn: shift(app.appliedOn),
+    steps: app.steps.map((step) => ({
+      ...step,
+      due: shift(step.due),
+      ...(step.interviewDate ? { interviewDate: shift(step.interviewDate) } : {}),
+      doneOn: shift(step.doneOn),
+      snoozedTo: shift(step.snoozedTo),
+    })),
+  })));
+}
+
 const weekdayFmt = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
   month: 'short',
@@ -522,8 +597,14 @@ export function stepTiming(step, today) {
     badge,
     snoozed,
     snoozedTo: snoozed ? step.snoozedTo : null,
-    canRemind: days <= 0,
+    canRemind: days <= 0 && (!step.interviewDate || addDays(today, 1) < step.interviewDate),
   };
+}
+
+/** Interview date and time when it is stored apart from the prep due date. */
+export function interviewSchedule(step) {
+  const dateText = formatWeekdayDate(step.interviewDate ?? step.due);
+  return step.time ? `${dateText} at ${step.time}` : dateText;
 }
 
 /** Plain-language reason why this step sits where it sits. */
@@ -533,6 +614,9 @@ export function explainStep(step, app, student, today) {
   const contactFirst = app.contact?.name ? String(app.contact.name).trim().split(/\s+/)[0] : 'the recruiter';
   switch (step.type) {
     case 'follow-up':
+      if (isThankYouNoteLocked(app, step, today)) {
+        return `Send this thank-you note after your interview on ${formatWeekdayDate(interviewDay(app))}. It stays out of today’s plan, and Mark done opens after the interview day.`;
+      }
       if (timing.snoozed) {
         return `You snoozed this follow-up to ${dueText}. It stays on your list so you do not forget it.`;
       }
@@ -541,9 +625,11 @@ export function explainStep(step, app, student, today) {
       }
       return `A follow-up keeps this application active. You planned it for ${dueText}, so it comes after overdue follow-ups, interview prep and application tasks.`;
     case 'interview': {
-      const when = step.time ? `${dueText} at ${step.time}` : dueText;
       const place = step.where ? ` (${step.where}, fictional)` : '';
-      return `Your interview is ${when}${place}. Interview prep comes after overdue follow-ups and before application tasks, follow-ups and skill-gap prep.`;
+      if (step.interviewDate) {
+        return `Your interview is ${interviewSchedule(step)}${place}. Prep is due ${dueText}, before the interview. Interview prep comes after overdue follow-ups and before application tasks, follow-ups and skill-gap prep.`;
+      }
+      return `Your interview is ${interviewSchedule(step)}${place}. Interview prep comes after overdue follow-ups and before application tasks, follow-ups and skill-gap prep.`;
     }
     case 'task':
       return `This step is tied to a date or a decision (${dueText}). Time-bound application tasks come after overdue follow-ups and interview prep, and before follow-ups and skill-gap prep.`;
@@ -587,6 +673,13 @@ export function doneSteps(app) {
     .sort((a, b) => String(b.doneOn ?? '').localeCompare(String(a.doneOn ?? '')) || a.title.localeCompare(b.title));
 }
 
+/** Steps marked done on today’s date, across all jobs. */
+export function countDoneToday(apps = [], today) {
+  return apps
+    .flatMap((app) => app.steps ?? [])
+    .filter((step) => step.status === 'done' && step.doneOn === today).length;
+}
+
 export function topOpenStep(app, today) {
   return sortSteps(app.steps, today)[0] ?? null;
 }
@@ -594,6 +687,7 @@ export function topOpenStep(app, today) {
 /* ---------- Smart Action Plan: Today’s top 3 across jobs ---------- */
 
 export const PLAN_SIZE = 3;
+export const PLAN_TIME_OPTIONS = [15, 30, 45, 60];
 export const PLAN_HORIZON_DAYS = 14;
 export const PLAN_URGENT_DAYS = 2;
 export const ACTIVE_PLAN_STATUSES = ['saved', 'applied', 'interviewing'];
@@ -633,6 +727,7 @@ export function isPlanCandidate(app, step, today) {
   if (!app || !step) return false;
   if (!ACTIVE_PLAN_STATUSES.includes(app.status)) return false;
   if ((step.status ?? 'open') === 'done') return false;
+  if (isThankYouNoteLocked(app, step, today)) return false;
   const futureSnooze = Boolean(step.snoozedTo && step.snoozedTo > today && step.snoozedTo > step.due);
   if (futureSnooze) return false;
   return stepTiming(step, today).days <= PLAN_HORIZON_DAYS;
@@ -644,7 +739,8 @@ export function planReason(step, today) {
   const due = formatWeekdayDate(timing.effectiveDue);
   switch (step.type) {
     case 'interview':
-      return `Scheduled interview date: ${due}${step.time ? ` at ${step.time}` : ''}.`;
+      if (step.interviewDate) return `Prep due ${due} for the interview on ${interviewSchedule(step)}.`;
+      return `Scheduled interview date: ${interviewSchedule(step)}.`;
     case 'task':
       return `Dated application task due ${due}.`;
     case 'follow-up':
@@ -662,10 +758,12 @@ export function planReason(step, today) {
  * Builds the cross-application plan. Excludes done steps, hired/declined jobs,
  * steps snoozed to a later day and steps due after the horizon. Ties are deterministic:
  * tier, due date, company, role, title, step id, app id. Does not change the input.
+ * With a positive maxMinutes, walks the ranked candidates and keeps each step
+ * that fits the time left, skipping steps that do not fit, up to limit steps.
  */
-export function buildActionPlan(apps = [], today, limit = PLAN_SIZE) {
+export function buildActionPlan(apps = [], today, limit = PLAN_SIZE, maxMinutes = 0) {
   const candidates = [];
-  for (const app of apps) {
+  for (const app of normalizeApps(apps)) {
     for (const step of app.steps ?? []) {
       if (!isPlanCandidate(app, step, today)) continue;
       candidates.push({
@@ -691,12 +789,31 @@ export function buildActionPlan(apps = [], today, limit = PLAN_SIZE) {
     if (byStep !== 0) return byStep;
     return a.app.id.localeCompare(b.app.id);
   });
-  const items = candidates.slice(0, limit);
+  const requested = Number(maxMinutes);
+  const budget = Number.isFinite(requested) && requested > 0 ? requested : 0;
+  const items = [];
+  let used = 0;
+  for (const candidate of candidates) {
+    if (items.length >= limit) break;
+    if (budget > 0 && used + candidate.minutes > budget) continue;
+    items.push(candidate);
+    used += candidate.minutes;
+  }
+  const shown = new Set(items);
+  const omittedUrgent = candidates.find((item) => item.tier === 0 && !shown.has(item)) ?? null;
   return {
     items,
-    totalMinutes: items.reduce((sum, item) => sum + item.minutes, 0),
+    totalMinutes: used,
     candidateCount: candidates.length,
+    shortestMinutes: candidates.length ? Math.min(...candidates.map((item) => item.minutes)) : 0,
+    omittedUrgent,
   };
+}
+
+/** First longer time choice that fits the shortest open step; 0 means Any time. */
+export function nextPlanTime(currentMinutes, shortestMinutes) {
+  if (!(shortestMinutes > 0)) return 0;
+  return PLAN_TIME_OPTIONS.find((minutes) => minutes > currentMinutes && minutes >= shortestMinutes) ?? 0;
 }
 
 /* ---------- step actions (each returns a new app object) ---------- */
@@ -707,6 +824,7 @@ export function completeStep(app, stepId, today) {
   if (index === -1) return app;
   const step = app.steps[index];
   if (step.status === 'done') return app;
+  if (isThankYouNoteLocked(app, step, today)) return app;
   const steps = app.steps.slice();
   steps[index] = { ...step, status: 'done', doneOn: today, snoozedTo: null };
   if (step.type === 'follow-up') {
@@ -744,6 +862,7 @@ export function remindStep(app, stepId, today, days = 1) {
   const step = app.steps[index];
   if (step.status === 'done') return app;
   const snoozedTo = addDays(today, days);
+  if (step.interviewDate && snoozedTo >= step.interviewDate) return app;
   if (snoozedTo <= stepEffectiveDue(step, today)) return app;
   const steps = app.steps.slice();
   steps[index] = { ...step, snoozedTo };
@@ -765,6 +884,13 @@ export function editStep(app, stepId, { title, detail, due } = {}) {
   if (nextDetail.length > DETAIL_LIMIT) throw new Error(`Keep the note to ${DETAIL_LIMIT} characters or fewer.`);
   const nextDue = due === undefined ? current.due : String(due).trim();
   if (!isIsoDate(nextDue)) throw new Error('Pick a valid due date.');
+  if (current.interviewDate && nextDue >= current.interviewDate) {
+    throw new Error(`Pick a prep due date before the interview on ${formatWeekdayDate(current.interviewDate)}.`);
+  }
+  const day = interviewDay(app);
+  if (isThankYouNote(current) && day && nextDue <= day) {
+    throw new Error(`Pick a date after the interview on ${formatWeekdayDate(day)}.`);
+  }
   const dueChanged = nextDue !== current.due;
   if (nextTitle === current.title && nextDetail === (current.detail ?? '') && !dueChanged) return app;
   const steps = app.steps.slice();
@@ -882,19 +1008,21 @@ function isValidApp(app) {
   );
 }
 
-function loadApps() {
+function loadApps(today) {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.version === 2 && Array.isArray(parsed.apps) && parsed.apps.every(isValidApp)) {
-        return parsed.apps;
+        // Saved edits keep their own dates; only a clean load shifts the demo.
+        // Older saved data may still have the thank-you note before the interview.
+        return normalizeApps(parsed.apps);
       }
     }
   } catch (error) {
     console.warn('Could not read saved demo state. Demo data will be used.', error);
   }
-  return structuredClone(DEMO_APPS);
+  return demoAppsFor(today);
 }
 
 function saveApps() {
@@ -1052,13 +1180,17 @@ function stepCardHtml(app, step) {
   const editing = state.editing && state.editing.stepId === step.id ? state.editing : null;
   const targetClass = state.targetStepId === step.id && state.selectedId === app.id ? ' step--target' : '';
   const stepDomId = `step-${app.id}-${step.id}`;
+  const hasInterviewDate = step.type === 'interview' && Boolean(step.interviewDate);
+  const locked = isThankYouNoteLocked(app, step, state.today);
 
   if (editing) {
     const draft = editing.draft;
+    const dueMax = hasInterviewDate ? ` max="${escapeHtml(addDays(step.interviewDate, -1))}"` : '';
     const errorAttrs = editing.error ? ' aria-describedby="edit-error"' : '';
     const errorHtml = editing.error
       ? `<p class="step-error" id="edit-error" role="alert">${ICON.alert}<span>${escapeHtml(editing.error)}</span></p>`
       : '';
+    const dueLabel = hasInterviewDate ? 'Prep due date' : 'Due date';
     return `<li class="step step--${timing.tone} step--editing${targetClass}" id="${escapeHtml(stepDomId)}" data-step-id="${escapeHtml(step.id)}" tabindex="-1">
       <div class="step-top">${badge}${due}</div>
       <form class="edit-form" id="edit-step-form" novalidate>
@@ -1068,8 +1200,8 @@ function stepCardHtml(app, step) {
           <input type="text" id="edit-title" name="title" maxlength="${TITLE_LIMIT}" autocomplete="off" value="${escapeHtml(draft.title)}"${errorAttrs}${editing.error ? ' aria-invalid="true"' : ''}>
         </div>
         <div>
-          <label for="edit-due">Due date</label>
-          <input type="date" id="edit-due" name="due" value="${escapeHtml(draft.due)}"${errorAttrs}>
+          <label for="edit-due">${dueLabel}</label>
+          <input type="date" id="edit-due" name="due" value="${escapeHtml(draft.due)}"${dueMax}${errorAttrs}>
         </div>
         <div>
           <label for="edit-detail">What to do</label>
@@ -1086,14 +1218,19 @@ function stepCardHtml(app, step) {
   const whenText = timing.snoozed
     ? `Snoozed to ${formatWeekdayDate(timing.snoozedTo)}`
     : `Due ${formatWeekdayDate(timing.effectiveDue)}`;
+  const scheduleText = hasInterviewDate
+    ? ` · Interview ${interviewSchedule(step)}`
+    : step.time ? ` · ${step.time}` : '';
   return `<li class="step step--${timing.tone}${targetClass}" id="${escapeHtml(stepDomId)}" data-step-id="${escapeHtml(step.id)}" tabindex="-1">
     <div class="step-top">${badge}${due}</div>
     <h3 class="step-title">${escapeHtml(step.title)}</h3>
     ${step.detail ? `<p class="step-detail">${escapeHtml(step.detail)}</p>` : ''}
-    <p class="step-when">${ICON.calendar}<span>${escapeHtml(whenText)}${step.time ? ` · ${escapeHtml(step.time)}` : ''}</span></p>
+    <p class="step-when">${ICON.calendar}<span>${escapeHtml(whenText + scheduleText)}</span></p>
     <p class="step-why"><strong>Why this step:</strong> ${escapeHtml(explainStep(step, app, STUDENT, state.today))}</p>
     <div class="step-actions">
-      <button type="button" class="btn btn--primary btn--small" data-action="done" data-step="${escapeHtml(step.id)}">Mark done</button>
+      ${locked
+        ? `<span class="step-locked">${ICON.lock}<span>Mark done is available after the interview on ${escapeHtml(formatWeekdayDate(interviewDay(app)))}.</span></span>`
+        : `<button type="button" class="btn btn--primary btn--small" data-action="done" data-step="${escapeHtml(step.id)}">Mark done</button>`}
       ${timing.canRemind ? `<button type="button" class="btn btn--ghost btn--small" data-action="remind" data-step="${escapeHtml(step.id)}">Remind me tomorrow</button>` : ''}
       <button type="button" class="btn btn--quiet btn--small" data-action="edit" data-step="${escapeHtml(step.id)}">Edit</button>
     </div>
@@ -1184,14 +1321,43 @@ function planItemHtml({ app, step, timing, minutes, reason }) {
   </button></li>`;
 }
 
+function planWarningHtml(urgent, currentMinutes) {
+  const { app, step, timing, minutes } = urgent;
+  const nextMinutes = nextPlanTime(currentMinutes, minutes);
+  const nextLabel = nextMinutes > 0 ? `Show ${nextMinutes} min plan` : 'Show Any time plan';
+  return `<div class="plan-warning" id="plan-warning" role="status">
+    <span class="plan-warning-icon" aria-hidden="true">${ICON.alert}</span>
+    <p><strong>Urgent step left out:</strong> ${escapeHtml(app.company)} — ${escapeHtml(step.title)} (${minutes} min, due ${escapeHtml(formatWeekdayDate(timing.effectiveDue))}).</p>
+    <button type="button" class="btn btn--ghost btn--small" data-action="plan-time" data-minutes="${nextMinutes}">${nextLabel}</button>
+  </div>`;
+}
+
 function planSkeletonHtml() {
   const cards = Array.from({ length: PLAN_SIZE }, () => `<div class="plan-sk" aria-hidden="true"><span class="sk sk-line sk-line--sm" style="width:42%"></span><span class="sk sk-line sk-line--lg" style="width:78%"></span><span class="sk sk-line sk-line--sm" style="width:56%"></span></div>`)
     .join('');
   return `<div class="plan-list" aria-hidden="true">${cards}</div>`;
 }
 
+function syncPlanTime() {
+  for (const pill of dom.planTimes) {
+    pill.disabled = state.demo !== 'normal';
+    pill.setAttribute('aria-pressed', String(Number(pill.dataset.planMinutes) === state.planMinutes));
+  }
+}
+
+function focusPlanTime(minutes) {
+  const pill = dom.planTimes.find((button) => Number(button.dataset.planMinutes) === minutes);
+  if (pill) pill.focus();
+}
+
 function renderPlan() {
   if (!dom.planPanel) return;
+  syncPlanTime();
+  const doneCount = state.demo === 'normal' ? countDoneToday(state.apps, state.today) : 0;
+  if (dom.planProgress) {
+    dom.planProgress.hidden = doneCount === 0;
+    dom.planProgress.textContent = doneCount > 0 ? `Done today: ${doneCount} ${plural(doneCount, 'step')}` : '';
+  }
   if (state.demo === 'loading') {
     dom.planSummary.textContent = 'Loading today’s plan…';
     dom.planBody.innerHTML = `${planSkeletonHtml()}<p class="state-caption">Simulated loading. Today’s top 3 appears shortly. No real request is made.</p>`;
@@ -1207,18 +1373,47 @@ function renderPlan() {
     dom.planBody.innerHTML = '<p class="plan-state">No applications yet. When you save or apply to a job, its next steps appear here.</p>';
     return;
   }
-  const plan = buildActionPlan(state.apps, state.today);
+  const timed = state.planMinutes > 0;
+  const plan = buildActionPlan(state.apps, state.today, PLAN_SIZE, state.planMinutes);
+  const urgent = timed ? plan.omittedUrgent : null;
   if (plan.items.length === 0) {
+    if (timed && plan.candidateCount > 0) {
+      dom.planSummary.textContent = `No open steps fit in ${state.planMinutes} min`;
+      const nextMinutes = nextPlanTime(state.planMinutes, plan.shortestMinutes);
+      const label = nextMinutes > 0 ? `Show ${nextMinutes} min plan` : 'Show Any time plan';
+      const action = urgent ? '' : `<button type="button" class="btn btn--primary btn--small" data-action="plan-time" data-minutes="${nextMinutes}">${label}</button>`;
+      const warning = urgent ? planWarningHtml(urgent, state.planMinutes) : '';
+      dom.planBody.innerHTML = `<div class="plan-state"><p>Nothing overdue or due in the next ${PLAN_HORIZON_DAYS} days fits in ${state.planMinutes} min. The shortest open step takes ${plan.shortestMinutes} min.</p>${warning}${action}</div>`;
+      return;
+    }
     dom.planSummary.textContent = `None overdue or due in the next ${PLAN_HORIZON_DAYS} days`;
     dom.planBody.innerHTML = `<p class="plan-state">Nothing overdue or due in the next ${PLAN_HORIZON_DAYS} days. Done steps, steps snoozed to a later day, hired and declined jobs, and steps more than ${PLAN_HORIZON_DAYS} days away stay out of this plan.</p>`;
     return;
   }
   const shown = plan.items.length;
-  const countText = plan.candidateCount > shown
-    ? `Top ${shown} of ${plan.candidateCount} open steps overdue or due in the next ${PLAN_HORIZON_DAYS} days`
-    : `${shown} open ${plural(shown, 'step')} overdue or due in the next ${PLAN_HORIZON_DAYS} days`;
+  let countText;
+  if (timed) {
+    const scope = plan.candidateCount > shown
+      ? `${shown} of ${plan.candidateCount} open steps`
+      : `${shown} open ${plural(shown, 'step')}`;
+    countText = `Plan for ${state.planMinutes} min: ${scope}`;
+  } else {
+    countText = plan.candidateCount > shown
+      ? `Top ${shown} of ${plan.candidateCount} open steps overdue or due in the next ${PLAN_HORIZON_DAYS} days`
+      : `${shown} open ${plural(shown, 'step')} overdue or due in the next ${PLAN_HORIZON_DAYS} days`;
+  }
   dom.planSummary.textContent = `${countText} · about ${plan.totalMinutes} min total`;
-  dom.planBody.innerHTML = `<ol class="plan-list">${plan.items.map(planItemHtml).join('')}</ol>`;
+  const warning = urgent ? planWarningHtml(urgent, state.planMinutes) : '';
+  dom.planBody.innerHTML = `${warning}<ol class="plan-list">${plan.items.map(planItemHtml).join('')}</ol>`;
+}
+
+function setPlanTime(minutes) {
+  state.planMinutes = PLAN_TIME_OPTIONS.includes(minutes) ? minutes : 0;
+  renderPlan();
+  if (state.demo === 'normal') {
+    const warning = dom.planBody.querySelector('.plan-warning p')?.textContent?.trim();
+    announce(`${dom.planSummary.textContent}${warning ? ` ${warning}` : ''}`);
+  }
 }
 
 /** Opens the exact job and task, clearing any filter that hides the job. */
@@ -1324,6 +1519,7 @@ function handleDone(stepId) {
   const step = app.steps.find((item) => item.id === stepId);
   if (!step || step.status === 'done') return;
   const updated = completeStep(app, stepId, state.today);
+  if (updated === app) return;
   replaceApp(updated);
   saveApps();
   state.editing = null;
@@ -1419,9 +1615,10 @@ function clearFilters() {
 
 function resetDemo() {
   clearTimeout(state.loadingTimer);
-  state.apps = structuredClone(DEMO_APPS);
+  state.apps = demoAppsFor(state.today);
   state.filters = { status: 'all', followUp: 'all', search: '' };
   state.sort = 'priority';
+  state.planMinutes = 0;
   state.demo = 'normal';
   state.editing = null;
   state.feedback = '';
@@ -1439,7 +1636,7 @@ function resetDemo() {
   syncDemoButtons();
   syncWorkspaceView();
   renderAll();
-  announce('Demo data restored. Filters are cleared.');
+  announce('Demo data restored. Filters and time choice are cleared.');
   focusJobHeading();
 }
 
@@ -1502,15 +1699,19 @@ function init() {
     planPanel: document.querySelector('#plan-panel'),
     planBody: document.querySelector('#plan-body'),
     planSummary: document.querySelector('#plan-summary'),
+    planProgress: document.querySelector('#plan-progress'),
+    planTimes: [...document.querySelectorAll('[data-plan-minutes]')],
     stepsPanel: document.querySelector('#steps-panel'),
     live: document.querySelector('#live'),
   };
 
+  const today = todayIsoLocal();
   state = {
-    apps: loadApps(),
+    apps: loadApps(today),
     filters: { status: 'all', followUp: 'all', search: '' },
     sort: 'priority',
-    today: todayIsoLocal(),
+    planMinutes: 0,
+    today,
     selectedId: null,
     editing: null,
     feedback: '',
@@ -1606,6 +1807,17 @@ function init() {
   dom.planPanel.addEventListener('click', (event) => {
     if (event.target.closest('[data-action="plan-retry"]')) {
       retryLoad();
+      return;
+    }
+    const timeButton = event.target.closest('[data-action="plan-time"]');
+    if (timeButton) {
+      setPlanTime(Number(timeButton.dataset.minutes));
+      focusPlanTime(state.planMinutes);
+      return;
+    }
+    const pill = event.target.closest('button[data-plan-minutes]');
+    if (pill) {
+      setPlanTime(Number(pill.dataset.planMinutes));
       return;
     }
     const item = event.target.closest('button[data-plan-app]');

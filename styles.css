@@ -1000,6 +1000,17 @@ select {
   margin-top: 9px;
 }
 
+.step-locked {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.step-locked .icon { width: 14px; height: 14px; flex: none; }
+
 .edit-form { display: flex; flex-direction: column; gap: 7px; }
 .edit-form label {
   display: block;
@@ -1143,13 +1154,65 @@ select {
 
 .plan-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 14px;
   flex-wrap: wrap;
 }
 
 .plan-title-wrap { min-width: 0; }
+
+.plan-time-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.plan-time-label {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.plan-time-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--soft);
+}
+
+.plan-time-pill {
+  min-height: 30px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.73rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.plan-time-pill:hover:not(:disabled) { color: var(--text); }
+
+.plan-time-pill[aria-pressed="true"] {
+  background: var(--text);
+  color: #fff;
+  box-shadow: 0 1px 2px rgba(20, 28, 24, 0.15);
+}
+
+.plan-time-pill:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
 
 .plan-kicker {
   color: #4c6a05;
@@ -1168,9 +1231,17 @@ select {
 }
 
 .plan-summary {
+  margin-top: 3px;
   color: var(--muted);
   font-size: 0.76rem;
   font-weight: 600;
+}
+
+.plan-progress {
+  margin-top: 2px;
+  color: #3c550f;
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .plan-body { margin-top: 8px; }
@@ -1263,6 +1334,42 @@ select {
   font-size: 0.7rem;
   line-height: 1.4;
 }
+
+.plan-warning {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-bottom: 8px;
+  padding: 6px 9px;
+  border: 1px solid #ecd28a;
+  border-radius: 9px;
+  background: #fff8e3;
+  color: #614600;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.plan-warning p {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plan-warning strong { color: #473300; font-weight: 800; }
+
+.plan-warning-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: #7a5700;
+}
+
+.plan-warning-icon .icon { width: 16px; height: 16px; }
+.plan-warning .btn { flex: 0 0 auto; }
+.plan-state .plan-warning { margin-bottom: 0; }
 
 .plan-state {
   display: flex;

@@ -81,8 +81,19 @@
               <p class="plan-kicker">Smart Action Plan · all jobs</p>
               <h2 class="plan-heading" id="plan-heading">Today’s top 3</h2>
             </div>
-            <p class="plan-summary" id="plan-summary"></p>
+            <div class="plan-time-wrap">
+              <span class="plan-time-label" id="plan-time-label">Time I have</span>
+              <div class="plan-time-pills" role="group" aria-labelledby="plan-time-label">
+                <button type="button" class="plan-time-pill" data-plan-minutes="0" aria-pressed="true">Any time</button>
+                <button type="button" class="plan-time-pill" data-plan-minutes="15" aria-pressed="false">15 min</button>
+                <button type="button" class="plan-time-pill" data-plan-minutes="30" aria-pressed="false">30 min</button>
+                <button type="button" class="plan-time-pill" data-plan-minutes="45" aria-pressed="false">45 min</button>
+                <button type="button" class="plan-time-pill" data-plan-minutes="60" aria-pressed="false">60 min</button>
+              </div>
+            </div>
           </div>
+          <p class="plan-summary" id="plan-summary"></p>
+          <p class="plan-progress" id="plan-progress" hidden></p>
           <div class="plan-body" id="plan-body"></div>
           <p class="plan-note">Ranked: urgent dated steps due within 48 hours (scheduled interviews, application tasks), overdue follow-ups, future dated steps by due date, other reminders, then skill practice. Includes overdue steps and the next 14 days. Skips done steps, steps snoozed to a later day, hired or declined jobs, and far-future steps. Saves in this browser only.</p>
         </section>
