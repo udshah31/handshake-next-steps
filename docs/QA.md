@@ -10,10 +10,12 @@ student records or evaluation results.
   with the user's permission and relayed the visual findings to Freebuff.
   ChatGPT also gave the brief analysis, the design and refinement instructions,
   and did independent QA of Freebuff's work. ChatGPT later created the public
-  repo and enabled GitHub Pages.
+  repo and enabled GitHub Pages. For the Smart Action Plan, the user approved
+  the Today’s top 3 idea; Max (ChatGPT) reviews and deploys this local update.
 - **Freebuff** (AI coding agent) produced the code, demo data, tests, local
-  server, README, this QA file and the screenshots. Freebuff did not commit,
-  push or publish anything.
+  server, README, this QA file and the screenshots, including the approved
+  Today’s top 3 Smart Action Plan and its regression tests. Freebuff did not
+  commit, push or publish anything, and did not deploy the new update.
 - The **user** owns the project, gave permission for the inspection, set the
   rules, and still has to write the personal rationale, replace `[your reason]`
   in the submission description, confirm the AI drafts and decide whether to
@@ -38,7 +40,7 @@ relayed these findings; Freebuff reworked the prototype to match them.
 | Tabs | All / Saved / Applied / Interviewing / Hired / Declined | Same six tabs with live counts |
 | List | Compact table: Company, Role, Date updated, Location, Status | Same five columns, each row clickable for Next steps |
 | Status colors | Applied yellow, Interviewing lavender | Applied `#fdf0c4`, Interviewing `#ebe4ff`; our additions: Saved `#eef0f2`, Hired `#e2f6cc`, Declined `#fbe6e1` |
-| New addition | — | Next steps side panel on the right; own view on narrow screens |
+| New addition | — | Today’s top 3 Smart Action Plan above the tracker (across jobs) plus the Next steps side panel on the right; the panel has its own view on narrow screens |
 
 Prototype additions that the real table does not have:
 
@@ -46,7 +48,9 @@ Prototype additions that the real table does not have:
   without opening the panel;
 - the demo banner, “Made-up data” pill, Reset demo data button and simulated
   state controls;
-- the whole Next steps panel.
+- the whole Next steps panel;
+- the whole Today’s top 3 Smart Action Plan panel above the tracker (an
+  approved addition, not a copy of a real Handshake feature).
 
 **Label mapping:** **Hired** (`status: 'offer'`) shows an application with a
 job offer; **Declined** (`status: 'closed'`) shows a closed application. Saved
@@ -61,14 +65,15 @@ a step was marked done. Snoozing or editing a step does not change it.
 - **Public repo:** <https://github.com/udshah31/handshake-next-steps> (created by
   ChatGPT).
 - **Live demo:** <https://udshah31.github.io/handshake-next-steps/> (GitHub
-  Pages enabled by ChatGPT, serving the repo root). **Verified live:** GitHub
-  Pages status is built; public `index.html`, `styles.css`, `app.js` and both
-  cover PNGs return HTTP 200 and their SHA-256 hashes match the local files.
-  ChatGPT tested the live demo in Chrome: remind, edit and cancel, mark done,
-  reload persistence, Error → Try again, and reset to clean demo. Freebuff
-  opened the live URL and confirmed the prototype, README links and both
-  screenshots load with no console errors. **No project
-  submission has been made.**
+  Pages enabled by ChatGPT, serving the repo root). **Earlier build verified
+  live (before Today’s top 3):** GitHub Pages status was built; public
+  `index.html`, `styles.css`, `app.js` and both cover PNGs returned HTTP 200
+  and their SHA-256 hashes matched the local files then; live checks covered
+  remind, edit and cancel, mark done, reload persistence, Error → Try again
+  and reset to clean demo. **Today’s top 3 update is local only:** it is not
+  committed, pushed or deployed, so the live URL has not been checked for it.
+  Max (ChatGPT) reviews and deploys it. **No project submission has been
+  made.**
 - `index.html` loads `./styles.css` and `./app.js` with relative paths, and the
   favicon is an inline data URI. The app makes no network requests.
 - README images and links are relative (`docs/cover.png`, `docs/cover-phone.png`,
@@ -87,7 +92,9 @@ a step was marked done. Snoozing or editing a step does not change it.
   protect a static host. Do not commit private notes, real student data or
   credentials. `.gitignore` already excludes `.freebuff/`, `node_modules/`,
   `.DS_Store` and local logs.
-- The submission description already contains the live demo URL. Only
+- The submission description already contains the live demo URL and mentions
+  Today’s top 3. It is 408 characters including the 13-character `[your reason]`
+  placeholder, so the user’s reason can be up to 106 characters. Only
   `[your reason]` is still a placeholder, for the user. The README description
   test does not require `[your reason]`, so it still passes after the user
   writes their own reason.
@@ -117,12 +124,18 @@ participant looked for a feature that is not in the prototype.
 
 This check is optional and has not been run as a user session. Start the server
 with `npm start` and open `http://127.0.0.1:4173`, or open the deployed URL
-`https://udshah31.github.io/handshake-next-steps/`, in a fresh
-**private/incognito** window. Mark each line when you see it work.
+`https://udshah31.github.io/handshake-next-steps/` after Max deploys the
+Today’s top 3 update, in a fresh **private/incognito** window. Mark each line
+when you see it work.
 
 - [ ] Light screen: white page, pale gray sidebar with the lime H mark, top bar
       Jobs / Search / Saved (Saved underlined), title **Tracker**, and the demo
       banner “Unofficial prototype with made-up data.”
+- [ ] Today’s top 3 Smart Action Plan panel above the tracker shows three
+      items, each with company and role, task, due badge, plain reason,
+      estimated minutes, and a total above them (“overdue or due in the next
+      14 days”). Clicking the Cobalt item opens Cobalt Analytics with focus on
+      the overdue follow-up step.
 - [ ] Six jobs in a table with columns Company, Role, Date updated, Location,
       Status. Tab counts are All 6, Saved 1, Applied 2, Interviewing 1,
       Hired 1, Declined 1. The panel shows Cobalt Analytics with an overdue
@@ -164,43 +177,83 @@ Result: `[ ] passed  [ ] failed — notes:` (fill in after running).
 
 ## 5. Screenshots
 
-Captured on 2026-12-27 from a fresh isolated Chrome context (clean demo data,
-Normal state, no saved browser state, focus on the page body, no feedback
-message shown), and recaptured after the code-review cleanup:
+Recaptured for the Today’s top 3 Smart Action Plan update from a fresh isolated
+Chrome context (clean demo data, Normal state, no saved browser state, top of
+the page, focus on the page body, no feedback message shown) and viewed after
+capture:
 
 | File | Window | What it shows |
 | --- | --- | --- |
-| `docs/cover.png` | 1440 × 907 | Final light desktop view: pale gray sidebar with lime H, top bar Jobs / Search / Saved, Tracker title and count line, simulated-state controls, Search and Filters, six tabs, the rounded five-column table with colored status chips, and the Next steps panel for Cobalt Analytics with the overdue follow-up, its “Why this step” line and all three actions (Mark done, Remind me tomorrow, Edit) above the fold |
-| `docs/cover-phone.png` | 500 × 844 | Final light narrow view: “H Tracker” top bar with the “Made-up data” pill and Reset button, Back to Tracker, Next steps header, order line, the overdue follow-up with its actions, and the next skill-gap step |
+| `docs/cover.png` | 1440 × 907 | Updated light desktop view (after the ranking and snooze review fixes): pale gray sidebar with lime H, top bar Jobs / Search / Saved, demo banner, Tracker title and count line, simulated-state controls, the Today’s top 3 Smart Action Plan above the tracker (Cobalt Analytics overdue follow-up 10 min, Brightwave Studio application task 30 min, Northstar Health interview prep 45 min with “Scheduled interview date: Wed, Dec 30 at 2:00 PM.”; “Top 3 of 11 open steps overdue or due in the next 14 days · about 85 min total”), the ranking note, Search and Filters, six tabs, the rounded five-column table with colored status chips, and the Next steps panel for Cobalt Analytics with its overdue follow-up and the start of its “Why this step” line at the bottom edge. The first step’s action buttons sit just below the fold. |
+| `docs/cover-phone.png` | 500 × 844 | Updated light narrow view (after the review fixes): “H Tracker” top bar with the “Made-up data” pill and Reset button, demo banner, Tracker title and count line, simulated states, the Today’s top 3 panel stacked as three cards (Cobalt overdue follow-up, Brightwave application task, Northstar interview prep with the scheduled-interview reason; company, role, task, due badge, plain reason, type badge, minutes), the summary line, the full ranking note, and Search beginning at the bottom |
 
 Notes for future captures:
 
-- Chrome's desktop window would not go below 500 px wide or above 907 px tall
-  in this environment, so the phone image is 500 px wide (it uses the same
-  ≤ 1340 px and ≤ 820 px layout rules). Capture a 390 px image on a real device
-  or with device emulation later if needed.
-- The cover image was captured at the top of the page, so the full first step
-  and its buttons are visible without scrolling.
-- In the phone Next steps view the list-only sections (banner, title, state
-  controls, toolbar, tabs) are hidden, so the first step sits near the top; the
-  top bar keeps the demo pill.
+- Chrome's desktop window would not go below 500 px wide in this environment,
+  so the saved phone image is 500 px wide. A separate headless Chrome run with
+  device metrics checked 390 × 844 (see section 7); no 390 px image is saved.
+- The cover image is at the top of the page now that the plan panel sits above
+  the tracker; the next-steps action buttons are just below the 907 px fold.
+- In the narrow Next steps view the list-only sections (banner, title, state
+  controls, plan panel, toolbar, tabs) are hidden, so the focused step sits
+  near the top; the top bar keeps the demo pill.
 - The screenshot tool could not write directly into the project folder, so
   images were captured to a temp folder and copied into `docs/`; temp files
   were removed.
 
 ## 6. Implementation notes
 
-- **Files:** `index.html` (shell), `styles.css` (light theme), `app.js` (demo
-  data, pure rules and UI), `server.mjs` (local static server), `tests/`
-  (23 logic + 5 server tests), `docs/` (this file and two screenshots).
+- **Files:** `index.html` (shell, including the `#plan-panel` section),
+  `styles.css` (light theme), `app.js` (demo data, pure rules and UI),
+  `server.mjs` (local static server), `tests/` (31 logic + 5 server tests),
+  `docs/` (this file and two screenshots).
 - **Pure rules in `app.js`:** `matchApplication`, `stepPriority`,
   `stepTiming`, `explainStep`, `sortSteps`, `doneSteps`, `topOpenStep`,
   `followUpBucket`, `statusCounts`, `filterApplications`, `sortApplications`,
-  `completeStep`, `remindStep`, `editStep`, plus date helpers
+  `completeStep`, `remindStep`, `editStep`, plus the Smart Action Plan rules
+  `estimateMinutes`, `planTier`, `isPlanCandidate`, `planReason`,
+  `buildActionPlan` and constants `PLAN_SIZE` (3), `PLAN_HORIZON_DAYS` (14),
+  `PLAN_URGENT_DAYS` (2), `ESTIMATED_MINUTES`, and date helpers
   (`formatShortDate`, `updatedOn`, and others). Tests import them in Node with
   no DOM.
-- **Priority order:** overdue follow-up → interview prep → application task →
-  follow-up → skill-gap prep; ties by due date, then title.
+- **Priority order (side panel):** overdue follow-up → interview prep →
+  application task → follow-up → skill-gap prep; ties by due date, then title.
+- **Today’s top 3 Smart Action Plan:** built by `buildActionPlan(apps, today)`
+  from open steps only, across active jobs (`saved`, `applied`, `interviewing`).
+  It includes overdue steps and steps due up to 14 days ahead. It excludes done
+  steps, Hired and Declined jobs, far-future steps (due more than 14 days past
+  today), and steps with a future active snooze (`snoozedTo > today` and
+  `snoozedTo > due`). A snooze until tomorrow hides the step today only; on the
+  snoozed date (`snoozedTo === today`) the step is due again and returns to the
+  plan with a “Due today” badge, while the per-job panel still shows “Snoozed
+  to …” and keeps the Remind action. After the snoozed date, normal expiry
+  makes it overdue again. Plan tiers: urgent dated step, interview or task, due
+  within 48 hours (`PLAN_URGENT_DAYS = 2`, including overdue) (0); overdue
+  follow-up (1); future dated step beyond 48 hours (2); other follow-up (3);
+  gap practice (4). Interviews and tasks share tiers 0 and 2, so they sort by
+  effective due date across types; a far deadline does not suppress a past-due
+  follow-up or a nearer dated step. Ties: tier, effective due date, company,
+  role, title, step id, app id. Estimated minutes: a “for N minutes” title
+  (5–180) wins; otherwise interview 45, task 30, follow-up 10, gap 20, unknown
+  15. The panel shows the top 3 items, the count of all open candidates
+  (overdue or due in the next 14 days), the sum of shown minutes, and a plain
+  reason per item (“Scheduled interview date…”, “Dated application task…”,
+  “Flexible follow-up reminder…”, “Flexible skill practice…; not a
+  deadline.”). The panel note states the same ranking: urgent dated steps due
+  within 48 hours (scheduled interviews, application tasks), overdue
+  follow-ups, future dated steps by due date, other reminders, then skill
+  practice; it also says the panel includes overdue steps and the next 14 days
+  and skips done steps, steps snoozed to a later day, hired or declined jobs,
+  and far-future steps.
+  `renderAll()` rebuilds the plan after every edit, snooze, completion, reset,
+  state change and reload. Clicking a plan item calls
+  `openPlanItem(appId, stepId)`: it clears filters only when they hide that
+  job, selects the job, marks the target step, opens the narrow Next steps
+  view at ≤ 1340 px, and moves focus to the step `<li tabindex="-1">` with a
+  visible focus ring and target border. Plan items are native buttons
+  (Enter/Space). Loading, Error (with its own Try again), Empty and “none
+  overdue or due” states render in the same panel. No network calls, messages
+  or external data are added.
 - **Skill matching:** met = full credit, below required level = half, missing =
   zero; rounded; shown as a requirement check, never a hiring probability.
 - **Saved state:** `localStorage` key `handshake-myjobs-next-steps-v2`,
@@ -213,28 +266,40 @@ Notes for future captures:
   “Date updated:” and “Location:” labels from `data-label`.
 - **Narrow flow:** at ≤ 1340 px the sidebar is hidden, the side panel becomes
   a separate view (`show-steps` on the workspace, `steps-view` on `<body>`),
-  and `Esc` returns to the list with focus back on the job button.
+  and `Esc` returns to the list with focus back on the job button. The plan
+  panel stacks to one column at ≤ 900 px, hides its “Open step →” hint there,
+  and is hidden in `steps-view`; a plan item opened from a filtered list first
+  clears the filters in the background, then shows the step with focus.
 - **Local server:** `server.mjs` serves only `/`, `/index.html`, `/styles.css`,
   `/app.js`, `/docs/cover.png` and `/docs/cover-phone.png`. Dotfiles (including
   `.freebuff` and `.gitignore`), `..` traversal, backslashes and null bytes get
   403; other paths get 404; methods other than GET and HEAD get 405.
 
-## 7. Local verification log (2026-12-27)
+## 7. Local verification log
 
-Environment: Node 24.24.0, Chrome through DevTools automation with fresh
-isolated browser contexts, local server on `127.0.0.1:4173`.
+Earlier runs (2026-12-27, before Today’s top 3) covered the light tracker as
+recorded below. The Smart Action Plan update was checked later the same day
+(2026-12-27).
+Environment for all runs: Node 24.24.0, Chrome through DevTools automation
+with fresh isolated browser contexts, local server on `127.0.0.1:4173`.
 
-Automated tests (`npm test`, 28 tests, all pass):
+Automated tests (`npm test`, 36 tests, all pass; earlier runs 28 and 35 tests):
 
-- 23 logic tests in `tests/next-steps.test.mjs`: dates and the short date
+- 31 logic tests in `tests/next-steps.test.mjs`: dates and the short date
   format, skill matching, priority tiers, sorting, due badges, snooze, mark
   done (including the 7-day follow-up and safe repeats), edit validation,
   “Why this step” text, a concrete prep step for every gap, status counts, the
   Hired/Declined label mapping, “date updated”, filters, follow-up buckets,
-  sorting, demo data integrity, and the README submission description (500
+  sorting, demo data integrity, the 8 Smart Action Plan tests (estimated
+  minutes; top 3 ranking with hired/declined exclusion; 48-hour urgent tiers
+  and far-deadline precedence; exact-date snooze return with per-job action
+  retention; done, future-snoozed, far-future and inactive exclusions plus
+  past snooze and horizon boundary; recompute after remind, edit and
+  completion; deterministic ties independent of input order; plain plan
+  reasons and empty plan), and the README submission description (500
   characters or fewer, includes the live demo URL, keeps the made-up-data
   label, has no `[demo link]` placeholder; `[your reason]` is not required, so
-  the test still passes after the user writes their own reason; 423 characters
+  the test still passes after the user writes their own reason; 408 characters
   now).
 - 5 server tests in `tests/server.test.mjs`: explicit public asset list;
   allowed paths return 200 with the right content type; `docs/cover.png` and
@@ -345,9 +410,93 @@ Live GitHub Pages check (2026-12-27):
   the previous doc version (the doc update was not pushed yet); app files and
   screenshots matched local.
 
-Not checked: a real 390 px phone, Safari, Firefox, screen readers, the live
-Handshake product side by side with this prototype, and any student evaluation
-session.
+Smart Action Plan browser checks after the independent-review fixes
+(2026-12-27, local `127.0.0.1:4173`, fresh isolated Chrome context; final run
+36 tests, 36 pass; the desktop Chrome window clamps to a 500 px minimum, so
+390 × 844 was checked separately with headless Chrome and device metrics):
+
+- Desktop 1440 × 907, clean state: plan panel shows “Today’s top 3” and “Top 3
+  of 11 open steps overdue or due in the next 14 days · about 85 min total”;
+  items are Cobalt Analytics overdue follow-up (Overdue by 4 days, 10 min),
+  Brightwave Studio application task (Due in 3 days, 30 min) and Northstar
+  Health interview prep (Due in 3 days, 45 min); aria labels include “Flexible
+  follow-up reminder from Wed, Dec 23; now overdue.”, “Dated application task
+  due Wed, Dec 30.” and “Scheduled interview date: Wed, Dec 30 at 2:00 PM.”;
+  the plan note states the 48-hour ranking, overdue-follow-up tier, future
+  dated steps, other reminders, then skill practice, and says it includes
+  overdue steps and the next 14 days; rows = 6; scroll width 1425 ≤ 1440 (no
+  sideways scrolling); zero console messages or warnings; zero XHR/fetch
+  requests.
+- Filter hiding a job: search “design” left only Brightwave Studio; clicking
+  the Cobalt plan item cleared the search, follow-up filter and tabs, restored
+  all 6 rows, selected Cobalt, kept the row visible, focused the step
+  `<li id="step-cobalt-analytics-c-followup" tabindex="-1">` (target border
+  set) and announced “Filters cleared to show this job. Opened Cobalt
+  Analytics: …”.
+- Keyboard: focused the first plan item (Cobalt overdue follow-up) and pressed
+  Enter; the plan opened Cobalt Analytics and focused
+  `step-cobalt-analytics-c-followup` inside the side panel, with the live
+  message “Opened Cobalt Analytics: Follow up with Sam Okafor about your
+  application.”
+- Mark done recompute: pressing Mark done on Cobalt’s overdue follow-up
+  showed “Step marked done: … A suggested follow-up was added for Sun, Jan 3.”;
+  the plan became Brightwave application task (30 min), Northstar interview
+  prep (45 min), Summit Grid follow-up (10 min), “Top 3 of 11 open steps
+  overdue or due in the next 14 days · about 85 min total”, and saved to
+  `localStorage`.
+- Edit recompute: editing Brightwave’s application task due date to
+  2027-02-15 removed it from the plan; the plan became Cobalt overdue
+  follow-up (10 min), Northstar interview prep (45 min), Summit Grid follow-up
+  (10 min), “Top 3 of 10 open steps overdue or due in the next 14 days · about
+  65 min total”. Reset demo data restored Cobalt follow-up, Brightwave task,
+  Northstar interview prep, “about 85 min total”, and cleared storage.
+- Snooze recompute: Remind me tomorrow on Cobalt’s overdue follow-up showed
+  “Snoozed to Mon, Dec 28” and kept the step in the side panel with the Remind
+  action; the step left the plan and Brightwave task, Northstar interview,
+  Summit follow-up became the top 3 (“Top 3 of 10 open steps overdue or due in
+  the next 14 days · about 85 min total”), saved to `localStorage`.
+- Exact snoozed date in the UI: with saved data set so Cobalt’s follow-up was
+  snoozed from Dec 23 to the current day (Dec 27, 2026), a reload showed it
+  back in the plan as “Due today” with the reason “Flexible follow-up reminder
+  for Sun, Dec 27.”; clicking it focused `c-followup`, and the side panel kept
+  “Snoozed to Sun, Dec 27”, the “Due today” badge, the Remind me tomorrow
+  button and the snooze “Why this step” line. Reset demo data restored the
+  default plan and cleared storage.
+- States: Error showed “Unavailable”, “Today’s top 3 could not load. This is
+  the simulated error. Use Try again to recover.” and its own Try again, which
+  recovered the default plan; Loading showed “Loading today’s plan…” and
+  returned after about 1.1 s with Normal pressed; Empty showed “No jobs yet”
+  and Restore demo data restored the plan.
+- 390 × 844 device metrics (headless Chrome, mobile true, scale 2):
+  innerWidth 390, document client and scroll width 390, no horizontal
+  overflow; plan width 366 px, three single-column items 344 px wide and
+  159/124/124 px tall (Cobalt, Brightwave, Northstar); summary and note do not
+  overflow; no overflowing elements. Focusing the first plan item and pressing
+  Enter opened the narrow Next steps view on Cobalt’s `c-followup` step with
+  focus, the step in the viewport, target class set, plan hidden and widths
+  still 390; Esc returned to the list with focus on the Cobalt role button,
+  the selected row visible and the plan shown. With search “design” active
+  (only Brightwave visible), clicking the Cobalt plan item cleared the search,
+  restored all 6 rows, opened the narrow view on `c-followup` in the viewport
+  with focus, plan hidden, widths still 390 and announced “Filters cleared to
+  show this job. Opened Cobalt Analytics: …”. Zero console errors or warnings;
+  zero failed network requests.
+- Narrow 500 × 844 list: plan stacks in one column (439 px items), summary
+  wraps to two lines, the full ranking note ends at 841 px inside the 844 px
+  window, “Open step →” hidden, no sideways scrolling (485 px client width).
+- Screenshots `docs/cover.png` (1440 × 907) and `docs/cover-phone.png`
+  (500 × 844) recaptured again from a clean top-of-page state after the review
+  fixes and viewed; the phone note was shortened so the whole note fits in the
+  844 px capture.
+
+Preview-only checks, not a deployed build: the live GitHub Pages URL above was
+not re-checked for Today’s top 3 because this update is not committed, pushed
+or deployed. Max (ChatGPT) reviews and deploys it.
+
+Not checked: the live GitHub Pages deployment of Today’s top 3 (not deployed),
+a real 390 px phone (390 px was checked with headless Chrome device metrics,
+not a physical device), Safari, Firefox, screen readers, the live Handshake
+product side by side with this prototype, and any student evaluation session.
 
 ## 8. Known limits and possible next steps
 
@@ -363,14 +512,18 @@ session.
   repo.
 - Deployment status: ChatGPT created the public repo at
   <https://github.com/udshah31/handshake-next-steps> and enabled GitHub Pages at
-  <https://udshah31.github.io/handshake-next-steps/>. The live deployment is
-  verified: Pages status is built, the public HTML, CSS, JS and both cover PNGs
-  return HTTP 200 with SHA-256 hashes matching local, and ChatGPT tested the
-  live flows in Chrome (remind, edit and cancel, mark done, reload persistence,
-  Error → Try again, reset to clean demo). Freebuff did not commit, push or
-  publish anything. **No project submission has been made.**
-- User-only items still open: confirm or rewrite the kept/changed/discarded
-  draft and the engineering-choice draft, write the personal rationale, replace
+  <https://udshah31.github.io/handshake-next-steps/>. The earlier build (before
+  Today’s top 3) was verified live: Pages status was built, public HTML, CSS,
+  JS and both cover PNGs returned HTTP 200 with SHA-256 hashes matching the
+  local files then, and live flows were checked in Chrome (remind, edit and
+  cancel, mark done, reload persistence, Error → Try again, reset). The
+  Today’s top 3 update is local only: Freebuff did not commit, push or publish
+  anything, and the live URL has not been verified for it. Max (ChatGPT)
+  reviews and deploys it. **No project submission has been made.**
+- User-only items still open: Max (ChatGPT) reviews and deploys the local
+  Today’s top 3 update; after deploy, check the live URL and update this
+  status. Confirm or rewrite the kept/changed/discarded draft and the
+  engineering-choice draft, write the personal rationale, replace
   `[your reason]` in the submission description, and submit the project if you
   choose to. Optional: the private-window check on the deployed URL (section 4)
   and student evaluation sessions (optional and unrun).

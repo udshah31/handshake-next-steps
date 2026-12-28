@@ -591,6 +591,114 @@ export function topOpenStep(app, today) {
   return sortSteps(app.steps, today)[0] ?? null;
 }
 
+/* ---------- Smart Action Plan: Today’s top 3 across jobs ---------- */
+
+export const PLAN_SIZE = 3;
+export const PLAN_HORIZON_DAYS = 14;
+export const PLAN_URGENT_DAYS = 2;
+export const ACTIVE_PLAN_STATUSES = ['saved', 'applied', 'interviewing'];
+export const ESTIMATED_MINUTES = { interview: 45, task: 30, 'follow-up': 10, gap: 20 };
+const DEFAULT_MINUTES = 15;
+
+/** Estimated minutes for a step: a "for N minutes" title wins, else a fixed default per type. */
+export function estimateMinutes(step) {
+  const match = /for (\d{1,3}) minutes?\b/i.exec(String(step?.title ?? ''));
+  if (match) {
+    const value = Number(match[1]);
+    if (value >= 5 && value <= 180) return value;
+  }
+  return ESTIMATED_MINUTES[step?.type] ?? DEFAULT_MINUTES;
+}
+
+/**
+ * Plan tier, lower comes first:
+ * 0 urgent dated step (interview or task) due within 48 hours, including overdue,
+ * 1 overdue follow-up, 2 future dated step beyond 48 hours, 3 other follow-up, 4 gap practice.
+ * Interviews and tasks share tiers 0 and 2, so they sort by effective due across types.
+ */
+export function planTier(step, today) {
+  const timing = stepTiming(step, today);
+  if (step.type === 'interview' || step.type === 'task') return timing.days <= PLAN_URGENT_DAYS ? 0 : 2;
+  if (step.type === 'follow-up') return timing.tone === 'overdue' ? 1 : 3;
+  return 4;
+}
+
+/**
+ * A step is in today’s plan when its job is active (not hired or declined), the step
+ * is open, it is not snoozed to a later day (a snooze until tomorrow hides the step
+ * only today; on the snoozed day it is due again), and it is due within the horizon
+ * or overdue.
+ */
+export function isPlanCandidate(app, step, today) {
+  if (!app || !step) return false;
+  if (!ACTIVE_PLAN_STATUSES.includes(app.status)) return false;
+  if ((step.status ?? 'open') === 'done') return false;
+  const futureSnooze = Boolean(step.snoozedTo && step.snoozedTo > today && step.snoozedTo > step.due);
+  if (futureSnooze) return false;
+  return stepTiming(step, today).days <= PLAN_HORIZON_DAYS;
+}
+
+/** Plain-language reason for the plan, with scheduled interviews and dated tasks named before flexible reminders. */
+export function planReason(step, today) {
+  const timing = stepTiming(step, today);
+  const due = formatWeekdayDate(timing.effectiveDue);
+  switch (step.type) {
+    case 'interview':
+      return `Scheduled interview date: ${due}${step.time ? ` at ${step.time}` : ''}.`;
+    case 'task':
+      return `Dated application task due ${due}.`;
+    case 'follow-up':
+      return timing.tone === 'overdue'
+        ? `Flexible follow-up reminder from ${due}; now overdue.`
+        : `Flexible follow-up reminder for ${due}.`;
+    case 'gap':
+      return `Flexible skill practice${step.skill ? ` (${step.skill})` : ''} due ${due}; not a deadline.`;
+    default:
+      return `Open step due ${due}.`;
+  }
+}
+
+/**
+ * Builds the cross-application plan. Excludes done steps, hired/declined jobs,
+ * steps snoozed to a later day and steps due after the horizon. Ties are deterministic:
+ * tier, due date, company, role, title, step id, app id. Does not change the input.
+ */
+export function buildActionPlan(apps = [], today, limit = PLAN_SIZE) {
+  const candidates = [];
+  for (const app of apps) {
+    for (const step of app.steps ?? []) {
+      if (!isPlanCandidate(app, step, today)) continue;
+      candidates.push({
+        app,
+        step,
+        timing: stepTiming(step, today),
+        tier: planTier(step, today),
+        minutes: estimateMinutes(step),
+        reason: planReason(step, today),
+      });
+    }
+  }
+  candidates.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    if (a.timing.effectiveDue !== b.timing.effectiveDue) return a.timing.effectiveDue < b.timing.effectiveDue ? -1 : 1;
+    const byCompany = a.app.company.localeCompare(b.app.company);
+    if (byCompany !== 0) return byCompany;
+    const byRole = String(a.app.role).localeCompare(String(b.app.role));
+    if (byRole !== 0) return byRole;
+    const byTitle = a.step.title.localeCompare(b.step.title);
+    if (byTitle !== 0) return byTitle;
+    const byStep = a.step.id.localeCompare(b.step.id);
+    if (byStep !== 0) return byStep;
+    return a.app.id.localeCompare(b.app.id);
+  });
+  const items = candidates.slice(0, limit);
+  return {
+    items,
+    totalMinutes: items.reduce((sum, item) => sum + item.minutes, 0),
+    candidateCount: candidates.length,
+  };
+}
+
 /* ---------- step actions (each returns a new app object) ---------- */
 
 /** Marks a step done. A done follow-up adds a suggested follow-up 7 days later. */
@@ -942,6 +1050,8 @@ function stepCardHtml(app, step) {
   const badge = `<span class="step-badge step-badge--${escapeHtml(step.type)}">${STEP_ICONS[step.type] ?? ''}${escapeHtml(type.label)}</span>`;
   const due = `<span class="step-due step-due--${timing.tone}">${escapeHtml(timing.badge)}</span>`;
   const editing = state.editing && state.editing.stepId === step.id ? state.editing : null;
+  const targetClass = state.targetStepId === step.id && state.selectedId === app.id ? ' step--target' : '';
+  const stepDomId = `step-${app.id}-${step.id}`;
 
   if (editing) {
     const draft = editing.draft;
@@ -949,7 +1059,7 @@ function stepCardHtml(app, step) {
     const errorHtml = editing.error
       ? `<p class="step-error" id="edit-error" role="alert">${ICON.alert}<span>${escapeHtml(editing.error)}</span></p>`
       : '';
-    return `<li class="step step--${timing.tone} step--editing" data-step-id="${escapeHtml(step.id)}">
+    return `<li class="step step--${timing.tone} step--editing${targetClass}" id="${escapeHtml(stepDomId)}" data-step-id="${escapeHtml(step.id)}" tabindex="-1">
       <div class="step-top">${badge}${due}</div>
       <form class="edit-form" id="edit-step-form" novalidate>
         ${errorHtml}
@@ -976,7 +1086,7 @@ function stepCardHtml(app, step) {
   const whenText = timing.snoozed
     ? `Snoozed to ${formatWeekdayDate(timing.snoozedTo)}`
     : `Due ${formatWeekdayDate(timing.effectiveDue)}`;
-  return `<li class="step step--${timing.tone}" data-step-id="${escapeHtml(step.id)}">
+  return `<li class="step step--${timing.tone}${targetClass}" id="${escapeHtml(stepDomId)}" data-step-id="${escapeHtml(step.id)}" tabindex="-1">
     <div class="step-top">${badge}${due}</div>
     <h3 class="step-title">${escapeHtml(step.title)}</h3>
     ${step.detail ? `<p class="step-detail">${escapeHtml(step.detail)}</p>` : ''}
@@ -1052,6 +1162,102 @@ function renderSteps() {
   if (card) card.scrollTop = previousScroll;
 }
 
+/* ---------- Today’s top 3 Smart Action Plan ---------- */
+
+function planItemHtml({ app, step, timing, minutes, reason }) {
+  const type = STEP_TYPES[step.type] ?? { label: 'Step' };
+  const targetClass = state.targetStepId === step.id && state.selectedId === app.id ? ' plan-item--target' : '';
+  const label = `Open step for ${app.company}, ${app.role}: ${step.title}. ${timing.badge}. ${reason} Estimated ${minutes} minutes.`;
+  return `<li class="plan-li"><button type="button" class="plan-item${targetClass}" data-plan-app="${escapeHtml(app.id)}" data-plan-step="${escapeHtml(step.id)}" aria-label="${escapeHtml(label)}">
+    <span class="plan-item-head">
+      <span class="plan-company">${escapeHtml(app.company)}</span>
+      <span class="step-due step-due--${timing.tone}">${escapeHtml(timing.badge)}</span>
+    </span>
+    <span class="plan-role">${escapeHtml(app.role)}</span>
+    <span class="plan-task">${escapeHtml(step.title)}</span>
+    <span class="plan-reason">${escapeHtml(reason)}</span>
+    <span class="plan-foot">
+      <span class="step-badge step-badge--${escapeHtml(step.type)}">${STEP_ICONS[step.type] ?? ''}${escapeHtml(type.label)}</span>
+      <span class="plan-min">${minutes} min</span>
+      <span class="plan-go" aria-hidden="true">Open step →</span>
+    </span>
+  </button></li>`;
+}
+
+function planSkeletonHtml() {
+  const cards = Array.from({ length: PLAN_SIZE }, () => `<div class="plan-sk" aria-hidden="true"><span class="sk sk-line sk-line--sm" style="width:42%"></span><span class="sk sk-line sk-line--lg" style="width:78%"></span><span class="sk sk-line sk-line--sm" style="width:56%"></span></div>`)
+    .join('');
+  return `<div class="plan-list" aria-hidden="true">${cards}</div>`;
+}
+
+function renderPlan() {
+  if (!dom.planPanel) return;
+  if (state.demo === 'loading') {
+    dom.planSummary.textContent = 'Loading today’s plan…';
+    dom.planBody.innerHTML = `${planSkeletonHtml()}<p class="state-caption">Simulated loading. Today’s top 3 appears shortly. No real request is made.</p>`;
+    return;
+  }
+  if (state.demo === 'error') {
+    dom.planSummary.textContent = 'Unavailable';
+    dom.planBody.innerHTML = `<div class="plan-state"><p><strong>Today’s top 3 could not load.</strong> This is the simulated error. Use Try again to recover.</p><button type="button" class="btn btn--primary btn--small" data-action="plan-retry">Try again</button></div>`;
+    return;
+  }
+  if (state.demo === 'empty') {
+    dom.planSummary.textContent = 'No jobs yet';
+    dom.planBody.innerHTML = '<p class="plan-state">No applications yet. When you save or apply to a job, its next steps appear here.</p>';
+    return;
+  }
+  const plan = buildActionPlan(state.apps, state.today);
+  if (plan.items.length === 0) {
+    dom.planSummary.textContent = `None overdue or due in the next ${PLAN_HORIZON_DAYS} days`;
+    dom.planBody.innerHTML = `<p class="plan-state">Nothing overdue or due in the next ${PLAN_HORIZON_DAYS} days. Done steps, steps snoozed to a later day, hired and declined jobs, and steps more than ${PLAN_HORIZON_DAYS} days away stay out of this plan.</p>`;
+    return;
+  }
+  const shown = plan.items.length;
+  const countText = plan.candidateCount > shown
+    ? `Top ${shown} of ${plan.candidateCount} open steps overdue or due in the next ${PLAN_HORIZON_DAYS} days`
+    : `${shown} open ${plural(shown, 'step')} overdue or due in the next ${PLAN_HORIZON_DAYS} days`;
+  dom.planSummary.textContent = `${countText} · about ${plan.totalMinutes} min total`;
+  dom.planBody.innerHTML = `<ol class="plan-list">${plan.items.map(planItemHtml).join('')}</ol>`;
+}
+
+/** Opens the exact job and task, clearing any filter that hides the job. */
+function openPlanItem(appId, stepId) {
+  const app = state.apps.find((item) => item.id === appId);
+  const step = app?.steps.find((item) => item.id === stepId);
+  if (!app || !step) return;
+  const visible = filterApplications(state.apps, state.filters, state.today).some((item) => item.id === appId);
+  let cleared = false;
+  if (!visible) {
+    state.filters = { status: 'all', followUp: 'all', search: '' };
+    dom.search.value = '';
+    dom.followupFilter.value = 'all';
+    updateTabs();
+    cleared = true;
+  }
+  state.selectedId = appId;
+  state.editing = null;
+  state.feedback = '';
+  state.targetStepId = stepId;
+  const mobile = mobileQuery.matches;
+  if (mobile) state.mobilePanel = true;
+  syncWorkspaceView();
+  renderAll();
+  const target = dom.stepsPanel.querySelector(`[data-step-id="${CSS.escape(stepId)}"]`);
+  if (mobile) window.scrollTo(0, 0);
+  if (target) {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+  } else if (mobile) {
+    focusInSteps('#steps-title');
+  } else {
+    const button = dom.jobList.querySelector(`.job-open[data-id="${CSS.escape(appId)}"]`);
+    if (button) button.focus({ preventScroll: true });
+  }
+  const opened = `${app.company}: ${step.title}`;
+  announce(cleared ? `Filters cleared to show this job. Opened ${opened}.` : `Opened ${opened}.`);
+}
+
 /* ---------- interactions ---------- */
 
 function renderSummaryLine() {
@@ -1062,6 +1268,7 @@ function renderSummaryLine() {
 function renderAll() {
   updateTabs();
   renderSummaryLine();
+  renderPlan();
   renderJobs();
   renderSteps();
 }
@@ -1083,6 +1290,7 @@ function selectJob(id) {
   state.selectedId = id;
   state.editing = null;
   state.feedback = '';
+  state.targetStepId = null;
   const mobile = mobileQuery.matches;
   if (mobile) state.mobilePanel = true;
   syncWorkspaceView();
@@ -1102,6 +1310,7 @@ function closeMobilePanel() {
   state.mobilePanel = false;
   state.editing = null;
   state.feedback = '';
+  state.targetStepId = null;
   syncWorkspaceView();
   renderAll();
   const button = previousId ? dom.jobList.querySelector(`.job-open[data-id="${CSS.escape(previousId)}"]`) : null;
@@ -1118,6 +1327,7 @@ function handleDone(stepId) {
   replaceApp(updated);
   saveApps();
   state.editing = null;
+  state.targetStepId = null;
   const spawned = updated.steps.find((item) => !app.steps.some((old) => old.id === item.id));
   state.feedback = `Step marked done: “${step.title}”.` +
     (spawned ? ` A suggested follow-up was added for ${formatWeekdayDate(spawned.due)}.` : '');
@@ -1133,6 +1343,7 @@ function handleRemind(stepId) {
   if (updated === app) return;
   replaceApp(updated);
   saveApps();
+  state.targetStepId = null;
   const changed = updated.steps.find((item) => item.id === stepId);
   state.feedback = `Reminder set. “${changed.title}” is snoozed to ${formatWeekdayDate(changed.snoozedTo)}.`;
   renderAll();
@@ -1144,6 +1355,7 @@ function handleEditOpen(stepId) {
   const app = getSelected();
   const step = app?.steps.find((item) => item.id === stepId);
   if (!step) return;
+  state.targetStepId = null;
   state.editing = {
     stepId,
     error: '',
@@ -1157,6 +1369,7 @@ function handleEditOpen(stepId) {
 function handleEditCancel() {
   const stepId = state.editing?.stepId;
   state.editing = null;
+  state.targetStepId = null;
   renderSteps();
   if (stepId) focusInSteps(`[data-action="edit"][data-step="${CSS.escape(stepId)}"]`);
 }
@@ -1174,6 +1387,7 @@ function handleEditSubmit(form) {
   try {
     const updated = editStep(app, stepId, draft);
     state.editing = null;
+    state.targetStepId = null;
     if (updated !== app) {
       replaceApp(updated);
       saveApps();
@@ -1192,6 +1406,7 @@ function handleEditSubmit(form) {
 }
 
 function clearFilters() {
+  state.targetStepId = null;
   state.filters = { status: 'all', followUp: 'all', search: '' };
   dom.search.value = '';
   dom.followupFilter.value = 'all';
@@ -1210,6 +1425,7 @@ function resetDemo() {
   state.demo = 'normal';
   state.editing = null;
   state.feedback = '';
+  state.targetStepId = null;
   state.mobilePanel = false;
   state.selectedId = initialSelectedId();
   dom.search.value = '';
@@ -1232,6 +1448,7 @@ function setDemoState(next) {
   state.demo = next;
   state.editing = null;
   state.feedback = '';
+  state.targetStepId = null;
   syncDemoButtons();
   if (next === 'loading') {
     announce('Simulated loading state. It returns to normal in about one second.');
@@ -1282,6 +1499,9 @@ function init() {
     stateView: document.querySelector('#state-view'),
     emptyFilter: document.querySelector('#empty-filter'),
     clearFilters: document.querySelector('#clear-filters'),
+    planPanel: document.querySelector('#plan-panel'),
+    planBody: document.querySelector('#plan-body'),
+    planSummary: document.querySelector('#plan-summary'),
     stepsPanel: document.querySelector('#steps-panel'),
     live: document.querySelector('#live'),
   };
@@ -1294,6 +1514,7 @@ function init() {
     selectedId: null,
     editing: null,
     feedback: '',
+    targetStepId: null,
     demo: 'normal',
     loadingTimer: null,
     mobilePanel: false,
@@ -1380,6 +1601,15 @@ function init() {
     if (event.target.id !== 'edit-step-form') return;
     event.preventDefault();
     handleEditSubmit(event.target);
+  });
+
+  dom.planPanel.addEventListener('click', (event) => {
+    if (event.target.closest('[data-action="plan-retry"]')) {
+      retryLoad();
+      return;
+    }
+    const item = event.target.closest('button[data-plan-app]');
+    if (item) openPlanItem(item.dataset.planApp, item.dataset.planStep);
   });
 
   document.addEventListener('keydown', (event) => {

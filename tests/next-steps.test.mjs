@@ -12,6 +12,7 @@ const {
   stepEffectiveDue, stepPriority, stepTiming, explainStep, sortSteps, doneSteps, topOpenStep,
   followUpBucket, statusCounts, filterApplications, sortApplications,
   completeStep, remindStep, editStep,
+  PLAN_SIZE, PLAN_HORIZON_DAYS, PLAN_URGENT_DAYS, ESTIMATED_MINUTES, estimateMinutes, planTier, planReason, isPlanCandidate, buildActionPlan,
 } = app;
 
 const byId = (id) => DEMO_APPS.find((item) => item.id === id);
@@ -363,6 +364,196 @@ test('demo data is consistent and clearly fictional', () => {
       assert.ok(sortSteps(application.steps, TODAY).length > 0, `${application.id} needs open steps`);
     }
   }
+});
+
+test('estimated minutes come from the title or a fixed default per step type', () => {
+  assert.deepEqual(ESTIMATED_MINUTES, { interview: 45, task: 30, 'follow-up': 10, gap: 20 });
+  assert.equal(estimateMinutes(stepOf(cobalt(), 'c-followup')), 10);
+  assert.equal(estimateMinutes(stepOf(byId('northstar-health'), 'n-interview')), 45);
+  assert.equal(estimateMinutes(stepOf(byId('brightwave-studio'), 'b-apply')), 30);
+  assert.equal(estimateMinutes(stepOf(cobalt(), 'c-gap-sql')), 20);
+  assert.equal(estimateMinutes(stepOf(cobalt(), 'c-gap-data')), 25);
+  assert.equal(estimateMinutes({ type: 'gap', title: 'Sketch a clickable prototype' }), 20);
+  assert.equal(estimateMinutes({ type: 'interview', title: 'Practice for 5 minutes' }), 5);
+  assert.equal(estimateMinutes({ type: 'task', title: 'Read for 999 minutes' }), 30);
+  assert.equal(estimateMinutes({ type: 'mystery', title: 'Other' }), 15);
+  assert.equal(estimateMinutes(null), 15);
+});
+
+test('Today’s top 3 ranks an overdue follow-up before future dated steps and skips hired and declined jobs', () => {
+  const snapshot = structuredClone(DEMO_APPS);
+  const plan = buildActionPlan(DEMO_APPS, TODAY);
+  assert.deepEqual(DEMO_APPS, snapshot, 'building the plan must not change the apps');
+  assert.deepEqual(
+    plan.items.map(({ app: itemApp, step }) => `${itemApp.id}/${step.id}`),
+    ['cobalt-analytics/c-followup', 'brightwave-studio/b-apply', 'northstar-health/n-interview'],
+  );
+  assert.equal(plan.items.length, PLAN_SIZE);
+  assert.equal(plan.totalMinutes, 85);
+  assert.equal(plan.candidateCount, 11);
+  assert.deepEqual(plan.items.map((item) => item.timing.badge), ['Overdue by 4 days', 'Due in 3 days', 'Due in 3 days']);
+  assert.deepEqual(plan.items.map((item) => item.minutes), [10, 30, 45]);
+  assert.ok(plan.items.every((item) => item.reason.length > 10));
+  assert.equal(plan.items.some(({ app: itemApp }) => ['lumen-labs', 'harbor-pine'].includes(itemApp.id)), false);
+});
+
+test('plan tiers: urgent dated steps within 48h, overdue follow-ups, future dated steps, other reminders, gap prep', () => {
+  assert.equal(PLAN_URGENT_DAYS, 2);
+  assert.equal(planTier(stepOf(byId('northstar-health'), 'n-interview'), TODAY), 2); // 3 days out
+  assert.equal(planTier(stepOf(byId('brightwave-studio'), 'b-apply'), TODAY), 2);
+  assert.equal(planTier(stepOf(cobalt(), 'c-followup'), TODAY), 1);
+  assert.equal(planTier(stepOf(byId('summit-grid'), 's-followup'), TODAY), 3);
+  assert.equal(planTier(stepOf(byId('northstar-health'), 'n-followup'), TODAY), 3);
+  assert.equal(planTier(stepOf(cobalt(), 'c-gap-sql'), TODAY), 4);
+
+  const makeApp = (id, company, step) => ({
+    id,
+    company,
+    role: 'Intern',
+    status: 'applied',
+    savedOn: '2026-12-01',
+    appliedOn: '2026-12-02',
+    requiredSkills: [],
+    steps: [step],
+  });
+  const makeStep = (id, type, due, title = 'Task') => ({ id, type, title, detail: '', due, status: 'open', doneOn: null, snoozedTo: null });
+  const planIds = (apps) => buildActionPlan(apps, TODAY, 20).items.map(({ step }) => step.id);
+
+  // Dated tasks and interviews due within 48 hours (including overdue) come first, across both types.
+  assert.deepEqual(planIds([
+    makeApp('a', 'Alpha', makeStep('overdue-follow', 'follow-up', addDays(TODAY, -5), 'Overdue follow-up')),
+    makeApp('b', 'Beta', makeStep('task-in-2d', 'task', addDays(TODAY, 2), 'Task in 2 days')),
+    makeApp('c', 'Gamma', makeStep('interview-in-1d', 'interview', addDays(TODAY, 1), 'Interview in 1 day')),
+    makeApp('d', 'Delta', makeStep('task-overdue', 'task', addDays(TODAY, -1), 'Overdue task')),
+    makeApp('e', 'Epsilon', makeStep('interview-in-3d', 'interview', addDays(TODAY, 3), 'Interview in 3 days')),
+  ]), ['task-overdue', 'interview-in-1d', 'task-in-2d', 'overdue-follow', 'interview-in-3d']);
+
+  // A deadline 14 days away does not suppress a past-due follow-up or a nearer hard deadline.
+  const precedence = planIds([
+    makeApp('z', 'Zeta', makeStep('far-task', 'task', addDays(TODAY, PLAN_HORIZON_DAYS), 'Far deadline task')),
+    makeApp('x', 'Xeno', makeStep('far-interview', 'interview', addDays(TODAY, 10), 'Later interview')),
+    makeApp('y', 'Yoyo', makeStep('nearer-interview', 'interview', addDays(TODAY, 4), 'Nearer interview')),
+    makeApp('w', 'Wren', makeStep('past-follow', 'follow-up', addDays(TODAY, -2), 'Past due follow-up')),
+    makeApp('v', 'Vale', makeStep('nearer-task', 'task', addDays(TODAY, 6), 'Nearer task')),
+    makeApp('u', 'Ursa', makeStep('reminder-today', 'follow-up', TODAY, 'Reminder today')),
+    makeApp('t', 'Tern', makeStep('gap-soon', 'gap', addDays(TODAY, 1), 'Gap soon')),
+  ]);
+  assert.deepEqual(precedence, ['past-follow', 'nearer-interview', 'nearer-task', 'far-interview', 'far-task', 'reminder-today', 'gap-soon']);
+});
+
+test('a step snoozed until tomorrow leaves the plan today and reappears on its snoozed date', () => {
+  const snoozed = remindStep(cobalt(), 'c-followup', TODAY);
+  assert.equal(stepOf(snoozed, 'c-followup').snoozedTo, '2026-12-28');
+  // On the day the snooze is set, tomorrow is still in the future, so the step is hidden.
+  assert.equal(buildActionPlan([snoozed], TODAY, 50).items.some(({ step }) => step.id === 'c-followup'), false);
+  // Per-job actions and wording still see the snooze.
+  assert.match(explainStep(stepOf(snoozed, 'c-followup'), snoozed, STUDENT, TODAY), /snoozed this follow-up to Mon, Dec 28/);
+  // On the snoozed date the step is due again and returns to the plan.
+  const snoozeDay = '2026-12-28';
+  const onSnoozeDay = buildActionPlan([snoozed], snoozeDay, 50);
+  const dueItem = onSnoozeDay.items.find(({ step }) => step.id === 'c-followup');
+  assert.ok(dueItem, 'the snoozed follow-up should reappear on its snoozed date');
+  assert.equal(dueItem.timing.effectiveDue, snoozeDay);
+  assert.equal(dueItem.timing.days, 0);
+  assert.equal(dueItem.timing.tone, 'today');
+  assert.equal(dueItem.timing.badge, 'Due today');
+  assert.equal(dueItem.timing.snoozed, true);
+  assert.equal(dueItem.tier, 3);
+  assert.equal(dueItem.reason, 'Flexible follow-up reminder for Mon, Dec 28.');
+  assert.equal(onSnoozeDay.items[0].step.id, 'c-followup');
+  // The day after, the snooze has expired: the step is overdue again and back in the overdue tier.
+  const expired = buildActionPlan([snoozed], '2026-12-29', 50).items.find(({ step }) => step.id === 'c-followup');
+  assert.equal(expired.timing.effectiveDue, '2026-12-23');
+  assert.equal(expired.timing.tone, 'overdue');
+  assert.equal(expired.tier, 1);
+  assert.match(expired.reason, /now overdue/);
+  // Building the plan never changes the stored snooze.
+  assert.equal(stepOf(snoozed, 'c-followup').snoozedTo, '2026-12-28');
+});
+
+test('plan excludes done, future-snoozed, far-future and inactive steps; past snoozes count again', () => {
+  const base = cobalt();
+  const candidateIds = (apps) => buildActionPlan(apps, TODAY, 50).items.map(({ step }) => step.id);
+
+  const done = completeStep(base, 'c-followup', TODAY);
+  assert.equal(candidateIds([done]).includes('c-followup'), false);
+  assert.ok(candidateIds([done]).includes('cobalt-analytics-follow-up-2026-12-27'));
+
+  // Tomorrow's snooze is covered by the exact-date test; a longer future snooze is hidden too.
+  const snoozedFiveDays = remindStep(base, 'c-followup', TODAY, 5);
+  assert.equal(candidateIds([snoozedFiveDays]).includes('c-followup'), false);
+
+  const pastSnooze = { ...base, steps: base.steps.map((step) => (step.id === 'c-followup' ? { ...step, snoozedTo: '2026-12-24' } : step)) };
+  assert.equal(stepTiming(stepOf(pastSnooze, 'c-followup'), TODAY).snoozed, false);
+  assert.equal(isPlanCandidate(pastSnooze, stepOf(pastSnooze, 'c-followup'), TODAY), true);
+
+  const edge = (due) => ({ ...base, steps: [{ id: 'edge', type: 'task', title: 'Edge step', detail: '', due, status: 'open', doneOn: null, snoozedTo: null }] });
+  const horizonEdge = edge(addDays(TODAY, PLAN_HORIZON_DAYS));
+  assert.equal(isPlanCandidate(horizonEdge, horizonEdge.steps[0], TODAY), true);
+  const farEdge = edge(addDays(TODAY, PLAN_HORIZON_DAYS + 1));
+  assert.equal(isPlanCandidate(farEdge, farEdge.steps[0], TODAY), false);
+
+  for (const inactive of [byId('lumen-labs'), byId('harbor-pine')]) {
+    for (const step of inactive.steps) assert.equal(isPlanCandidate(inactive, step, TODAY), false);
+  }
+});
+
+test('plan recomputes after remind, edit and completion; snoozes and far-future edits promote the next step', () => {
+  const top = (apps) => buildActionPlan(apps, TODAY).items.map(({ app: itemApp, step }) => `${itemApp.id}/${step.id}`);
+  const replace = (updated) => DEMO_APPS.map((item) => (item.id === updated.id ? updated : item));
+
+  const reminded = replace(remindStep(cobalt(), 'c-followup', TODAY));
+  assert.deepEqual(top(reminded), ['brightwave-studio/b-apply', 'northstar-health/n-interview', 'summit-grid/s-followup']);
+  assert.equal(buildActionPlan(reminded, TODAY).totalMinutes, 30 + 45 + 10);
+
+  const interviewDone = replace(completeStep(byId('northstar-health'), 'n-interview', TODAY));
+  assert.deepEqual(top(interviewDone), ['cobalt-analytics/c-followup', 'brightwave-studio/b-apply', 'summit-grid/s-followup']);
+
+  const farFuture = replace(editStep(cobalt(), 'c-followup', { due: addDays(TODAY, 60) }));
+  assert.deepEqual(top(farFuture), ['brightwave-studio/b-apply', 'northstar-health/n-interview', 'summit-grid/s-followup']);
+  assert.equal(buildActionPlan(farFuture, TODAY).totalMinutes, 30 + 45 + 10);
+
+  const todayEdit = replace(editStep(cobalt(), 'c-followup', { due: TODAY }));
+  const todayPlan = buildActionPlan(todayEdit, TODAY);
+  assert.equal(top(todayEdit)[2], 'cobalt-analytics/c-followup');
+  assert.equal(todayPlan.items[2].timing.badge, 'Due today');
+
+  const empty = buildActionPlan([], TODAY);
+  assert.deepEqual(empty.items, []);
+  assert.equal(empty.totalMinutes, 0);
+  assert.equal(empty.candidateCount, 0);
+});
+
+test('plan ties are deterministic and do not depend on input order', () => {
+  const makeApp = (id, company, role, stepId, title) => ({
+    id,
+    company,
+    role,
+    status: 'applied',
+    savedOn: '2026-12-01',
+    appliedOn: '2026-12-02',
+    requiredSkills: [],
+    steps: [{ id: stepId, type: 'task', title, detail: '', due: '2026-12-30', status: 'open', doneOn: null, snoozedTo: null }],
+  });
+  const apps = [
+    makeApp('z-app', 'Zeta Co', 'Analyst', 'z-1', 'Send transcript'),
+    makeApp('a-app', 'Alpha Co', 'Analyst', 'a-1', 'Send transcript'),
+    makeApp('b-app', 'Alpha Co', 'Analyst', 'b-2', 'Send transcript'),
+    makeApp('b-app-2', 'Alpha Co', 'Analyst', 'b-1', 'Send transcript'),
+  ];
+  const forward = buildActionPlan(apps, TODAY, 10).items.map(({ app: itemApp, step }) => `${itemApp.id}/${step.id}`);
+  const backward = buildActionPlan([...apps].reverse(), TODAY, 10).items.map(({ app: itemApp, step }) => `${itemApp.id}/${step.id}`);
+  assert.deepEqual(forward, ['a-app/a-1', 'b-app-2/b-1', 'b-app/b-2', 'z-app/z-1']);
+  assert.deepEqual(backward, forward);
+});
+
+test('plan reasons use plain words for scheduled interviews and flexible reminders', () => {
+  assert.equal(planReason(stepOf(byId('northstar-health'), 'n-interview'), TODAY), 'Scheduled interview date: Wed, Dec 30 at 2:00 PM.');
+  assert.equal(planReason(stepOf(byId('brightwave-studio'), 'b-apply'), TODAY), 'Dated application task due Wed, Dec 30.');
+  assert.equal(planReason(stepOf(cobalt(), 'c-followup'), TODAY), 'Flexible follow-up reminder from Wed, Dec 23; now overdue.');
+  assert.equal(planReason(stepOf(byId('northstar-health'), 'n-followup'), TODAY), 'Flexible follow-up reminder for Tue, Dec 29.');
+  assert.equal(planReason(stepOf(cobalt(), 'c-gap-sql'), TODAY), 'Flexible skill practice (SQL) due Tue, Dec 29; not a deadline.');
+  assert.equal(planReason({ type: 'other', due: '2026-12-29' }, TODAY), 'Open step due Tue, Dec 29.');
 });
 
 test('README submission description is 500 characters or fewer, with the live demo URL and no placeholders', async () => {
